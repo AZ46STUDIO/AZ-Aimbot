@@ -1,4 +1,7 @@
 -- AZ boot overlay: progress represents real startup stages, not a timed percentage.
+-- Itachi-inspired aesthetic: near-black canvas, bone-colored serif title, and a
+-- procedurally drawn Sharingan eye with three tomoe and falling crimson drops.
+-- No external artwork is bundled; every element is a Roblox UI instance.
 if _G.AZLoadingClose then pcall(_G.AZLoadingClose) end
 if _G.AZAimbotUnload then pcall(_G.AZAimbotUnload) end
 local bootLibrary, bootEmergency, bootCleanupDone
@@ -23,48 +26,130 @@ local function CreateBootOverlay()
             item.Parent = parentObject
             return item
         end
-        local cyan = Color3.fromRGB(62, 220, 255)
-        local backdrop = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(3, 7, 14), BackgroundTransparency = 0.22, BorderSizePixel = 0}, gui)
-        local panel = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0, 242), BackgroundColor3 = Color3.fromRGB(9, 17, 29), BorderSizePixel = 0, ClipsDescendants = true}, backdrop)
-        make("UISizeConstraint", {MaxSize = Vector2.new(490, 242)}, panel)
-        make("UICorner", {CornerRadius = UDim.new(0, 12)}, panel)
-        local stroke = make("UIStroke", {Color = cyan, Transparency = 0.45, Thickness = 1}, panel)
-        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(17, 33, 48), Color3.fromRGB(7, 12, 22)), Rotation = 35}, panel)
-        make("Frame", {Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 2), BorderSizePixel = 0, BackgroundColor3 = cyan}, panel)
-        local function text(value, position, size, fontSize, color, font)
-            return make("TextLabel", {Position = position, Size = size, BackgroundTransparency = 1, Font = font or Enum.Font.Gotham, Text = value, TextSize = fontSize, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, panel)
+
+        local bone = Color3.fromRGB(236, 229, 216)
+        local muted = Color3.fromRGB(147, 137, 129)
+        local crimson = Color3.fromRGB(158, 27, 35)
+        local crimsonBright = Color3.fromRGB(210, 56, 58)
+        local crimsonDeep = Color3.fromRGB(84, 15, 20)
+        local crimsonDim = Color3.fromRGB(110, 24, 28)
+
+        local backdrop = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(3, 3, 5), BackgroundTransparency = 0.18, BorderSizePixel = 0}, gui)
+        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(12, 8, 10), Color3.fromRGB(2, 2, 4)), Rotation = 90}, backdrop)
+        local panel = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(510, 248), BackgroundColor3 = Color3.fromRGB(20, 15, 16), BorderSizePixel = 0, ClipsDescendants = true}, backdrop)
+        -- scale the whole card down on small viewports instead of clipping it
+        pcall(function()
+            local viewport = game:GetService("UserInputService"):GetViewportSize()
+            if viewport and viewport.X and viewport.Y then
+                local scale = math.min(1, viewport.X / 560, viewport.Y / 330)
+                make("UIScale", {Scale = math.max(0.55, scale)}, panel)
+            end
+        end)
+        make("UICorner", {CornerRadius = UDim.new(0, 14)}, panel)
+        local stroke = make("UIStroke", {Color = crimson, Transparency = 0.42, Thickness = 1}, panel)
+        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(31, 20, 21), Color3.fromRGB(12, 9, 11)), Rotation = 90}, panel)
+        local hairline = make("Frame", {Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 2), BorderSizePixel = 0, BackgroundColor3 = crimsonBright}, panel)
+        make("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, crimsonDeep), ColorSequenceKeypoint.new(0.5, crimsonBright), ColorSequenceKeypoint.new(1, crimsonDeep)}), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1)})}, hairline)
+        -- subtle vertical divider between the text column and the emblem
+        local divider = make("Frame", {Position = UDim2.fromOffset(346, 24), Size = UDim2.fromOffset(1, 200), BorderSizePixel = 0, BackgroundColor3 = crimson}, panel)
+        make("UIGradient", {Color = ColorSequence.new(crimson, crimson), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1)}), Rotation = 90}, divider)
+
+        local function text(value, position, size, fontSize, color, font, align)
+            local label = make("TextLabel", {Position = position, Size = size, BackgroundTransparency = 1, Font = font or Enum.Font.Gotham, Text = value, TextSize = fontSize, TextColor3 = color, TextXAlignment = align or Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, panel)
+            return label
         end
-        text("AZ  /  SYSTEM INITIALIZATION", UDim2.fromOffset(24, 20), UDim2.new(1, -115, 0, 16), 10, cyan, Enum.Font.GothamBold)
-        text("AZ AIMBOT", UDim2.fromOffset(24, 43), UDim2.new(1, -115, 0, 36), 27, Color3.fromRGB(242, 250, 255), Enum.Font.GothamBold)
-        text("PRECISION  //  CONTROL  //  VISION", UDim2.fromOffset(24, 82), UDim2.new(1, -110, 0, 16), 10, Color3.fromRGB(137, 162, 180), Enum.Font.Gotham)
-        local status = text("INITIALIZING", UDim2.fromOffset(24, 150), UDim2.new(1, -85, 0, 18), 11, Color3.fromRGB(202, 224, 235), Enum.Font.GothamBold)
-        local percent = text("00%", UDim2.new(1, -68, 0, 150), UDim2.fromOffset(44, 18), 11, cyan, Enum.Font.GothamBold)
-        percent.TextXAlignment = Enum.TextXAlignment.Right
-        local track = make("Frame", {Position = UDim2.new(0, 24, 0, 181), Size = UDim2.new(1, -48, 0, 4), BackgroundColor3 = Color3.fromRGB(36, 52, 66), BorderSizePixel = 0}, panel)
+
+        -- left column (fixed 296px text width; UIScale handles small screens)
+        text("A Z   S T U D I O S", UDim2.fromOffset(26, 21), UDim2.fromOffset(296, 14), 10, crimsonBright, Enum.Font.GothamBold)
+        text("AZ AIMBOT", UDim2.fromOffset(26, 38), UDim2.fromOffset(296, 42), 30, bone, Enum.Font.Garamond)
+        make("Frame", {Position = UDim2.fromOffset(26, 88), Size = UDim2.fromOffset(58, 2), BackgroundColor3 = crimsonBright, BorderSizePixel = 0}, panel)
+        text("PRECISION  ·  CONTROL  ·  VISION", UDim2.fromOffset(26, 97), UDim2.fromOffset(296, 14), 9, muted, Enum.Font.Gotham)
+
+        -- right column: Sharingan emblem, drawn procedurally
+        local eyeX, eyeY = 428, 88
+        local glow = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(112, 112), BackgroundColor3 = crimson, BackgroundTransparency = 0.82, BorderSizePixel = 0}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, glow)
+        local iris = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundColor3 = Color3.fromRGB(122, 18, 24), BorderSizePixel = 0}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, iris)
+        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(160, 30, 36), Color3.fromRGB(58, 8, 12)), Rotation = 45}, iris)
+        local rotor = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundTransparency = 1}, panel)
+        for _, angle in ipairs({math.rad(90), math.rad(210), math.rad(330)}) do
+            local dx, dy = math.cos(angle) * 26, math.sin(angle) * 26
+            local tomoe = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44 + dx, 44 + dy), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.fromRGB(12, 6, 7), BorderSizePixel = 0}, rotor)
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, tomoe)
+            local tail = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44 + dx + math.cos(angle + math.rad(45)) * 6.5, 44 + dy + math.sin(angle + math.rad(45)) * 6.5), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.fromRGB(12, 6, 7), BorderSizePixel = 0}, rotor)
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, tail)
+        end
+        local pupil = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(19, 19), BackgroundColor3 = Color3.fromRGB(8, 4, 5), BorderSizePixel = 0}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, pupil)
+        local ring = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundTransparency = 1, BorderSizePixel = 0}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, ring)
+        local ringStroke = make("UIStroke", {Color = crimsonBright, Transparency = 0.18, Thickness = 2}, ring)
+
+        -- crimson droplets falling from the eye into empty panel space
+        local droplets = {}
+        for _, spec in ipairs({{delay = 0.0, sway = -4, cycle = 3.4}, {delay = 1.3, sway = 3, cycle = 2.9}, {delay = 2.2, sway = -1, cycle = 3.8}}) do
+            local drop = make("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(eyeX, 140), Size = UDim2.fromOffset(3, 8), BackgroundColor3 = crimsonBright, BackgroundTransparency = 1, BorderSizePixel = 0}, panel)
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, drop)
+            droplets[#droplets + 1] = {frame = drop, delay = spec.delay, sway = spec.sway, cycle = spec.cycle}
+        end
+
+        local status = text("INITIALIZING", UDim2.fromOffset(26, 148), UDim2.fromOffset(214, 18), 11, bone, Enum.Font.GothamBold)
+        local percent = text("00%", UDim2.fromOffset(260, 148), UDim2.fromOffset(62, 18), 11, crimsonBright, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+        local track = make("Frame", {Position = UDim2.fromOffset(26, 176), Size = UDim2.fromOffset(296, 5), BackgroundColor3 = Color3.fromRGB(42, 32, 32), BorderSizePixel = 0}, panel)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, track)
-        local fill = make("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = cyan, BorderSizePixel = 0}, track)
+        local fill = make("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = crimson, BorderSizePixel = 0}, track)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, fill)
-        text("AZ STUDIOS  /  OBSIDIAN INTERFACE", UDim2.fromOffset(24, 201), UDim2.new(1, -48, 0, 14), 10, Color3.fromRGB(112, 143, 158), Enum.Font.Gotham)
-        local orbit = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -55, 0, 62), Size = UDim2.fromOffset(48, 48), BackgroundTransparency = 1}, panel)
-        make("UICorner", {CornerRadius = UDim.new(1, 0)}, orbit)
-        make("UIStroke", {Color = cyan, Transparency = 0.68, Thickness = 1}, orbit)
-        local dot = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = cyan, BorderSizePixel = 0}, orbit)
-        make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
-        local core = text("AZ", UDim2.new(1, -79, 0, 50), UDim2.fromOffset(48, 24), 13, cyan, Enum.Font.GothamBold)
-        core.TextXAlignment = Enum.TextXAlignment.Center
+        make("UIGradient", {Color = ColorSequence.new(crimsonDim, crimsonBright)}, fill)
+        local detail = text("", UDim2.fromOffset(26, 189), UDim2.fromOffset(296, 26), 9, Color3.fromRGB(224, 122, 122), Enum.Font.Gotham)
+        detail.TextWrapped = true
+        detail.Visible = false
+
+        text("AZ STUDIOS  ·  OBSIDIAN INTERFACE", UDim2.fromOffset(26, 222), UDim2.fromOffset(296, 13), 9, muted, Enum.Font.Gotham)
+
         local start = os.clock()
         animation = RunService.RenderStepped:Connect(function()
             local elapsed = os.clock() - start
-            orbit.Rotation = (elapsed * 100) % 360
-            stroke.Transparency = 0.35 + 0.18 * (0.5 + 0.5 * math.sin(elapsed * 3))
-            dot.BackgroundTransparency = 0.15 + 0.45 * (0.5 + 0.5 * math.sin(elapsed * 4))
+            rotor.Rotation = (elapsed * 42) % 360
+            local pulse = 0.5 + 0.5 * math.sin(elapsed * 1.7)
+            glow.BackgroundTransparency = 0.88 - 0.16 * pulse
+            stroke.Transparency = 0.3 + 0.18 * pulse
+            ringStroke.Transparency = 0.1 + 0.32 * (0.5 + 0.5 * math.sin(elapsed * 2.3))
+            for _, drop in ipairs(droplets) do
+                local t = (elapsed + drop.delay) % drop.cycle
+                local fallTime = 1.45
+                if t < fallTime then
+                    local p = t / fallTime
+                    local eased = p ^ 1.9
+                    local alpha
+                    if p < 0.12 then alpha = p / 0.12
+                    elseif p > 0.72 then alpha = math.max(0, 1 - (p - 0.72) / 0.28)
+                    else alpha = 1 end
+                    drop.frame.Position = UDim2.fromOffset(eyeX + drop.sway, 140 + eased * 104)
+                    drop.frame.Size = UDim2.fromOffset(3 + math.floor(2 * p), 6 + 10 * p)
+                    drop.frame.BackgroundTransparency = 1 - 0.72 * alpha
+                else
+                    drop.frame.BackgroundTransparency = 1
+                end
+            end
         end)
         setStage = function(message, progress, failed)
             if closed then return end
-            status.Text = string.upper(message)
-            if failed then status.TextColor3 = Color3.fromRGB(255, 106, 112) end
-            percent.Text = string.format("%02d%%", math.floor(progress * 100))
-            TweenService:Create(fill, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromScale(progress, 1)}):Play()
+            progress = math.max(0, math.min(1, tonumber(progress) or 0))
+            percent.Text = string.format("%02d%%", math.floor(progress * 100 + 0.5))
+            if failed then
+                status.Text = "STARTUP FAILED"
+                status.TextColor3 = Color3.fromRGB(228, 96, 92)
+                percent.TextColor3 = Color3.fromRGB(228, 96, 92)
+                local msg = tostring(message or "Unknown error"):gsub("%s+", " ")
+                if #msg > 170 then msg = msg:sub(1, 167) .. "..." end
+                detail.Text = msg
+                detail.Visible = true
+                fill.BackgroundColor3 = Color3.fromRGB(150, 34, 32)
+            else
+                status.Text = string.upper(tostring(message))
+            end
+            TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromScale(progress, 1)}):Play()
         end
     end)
     if not ok then
@@ -91,6 +176,7 @@ local function CreateBootOverlay()
         Cancelled = function() return cancelled end,
     }
 end
+
 local boot = CreateBootOverlay()
 local function StartAZ()
 -- =============================================
@@ -1591,9 +1677,9 @@ if not ok then
     if bootLibrary then pcall(function() bootLibrary:Unload() end) end
     if not bootCleanupDone and bootEmergency then pcall(bootEmergency) end
     if not boot.Cancelled() then
-        pcall(function() boot.Stage("Startup failed - see console", 1, true) end)
+        pcall(function() boot.Stage(problem, 1, true) end)
         warn("AZ AIMBOT startup failed: " .. tostring(problem))
-        task.wait(3)
+        task.wait(4)
         boot.Close()
     end
 end
