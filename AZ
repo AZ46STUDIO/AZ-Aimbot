@@ -1,13 +1,112 @@
+-- AZ boot overlay: progress represents real startup stages, not a timed percentage.
+if _G.AZLoadingClose then pcall(_G.AZLoadingClose) end
+if _G.AZAimbotUnload then pcall(_G.AZAimbotUnload) end
+local bootLibrary, bootEmergency, bootCleanupDone
+local function CreateBootOverlay()
+    local gui, animation, closed, cancelled
+    local setStage = function() end
+    local close, cancelBoot
+    local ok, err = pcall(function()
+        local RunService = game:GetService("RunService")
+        local TweenService = game:GetService("TweenService")
+        gui = Instance.new("ScreenGui")
+        gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "AZ_Boot", false, true, 10000
+        local parent
+        if type(gethui) == "function" then pcall(function() parent = gethui() end) end
+        if not parent then pcall(function() parent = game:GetService("CoreGui") end) end
+        local attached = parent and pcall(function() gui.Parent = parent end)
+        if not attached then gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui") end
+
+        local function make(kind, props, parentObject)
+            local item = Instance.new(kind)
+            for property, value in pairs(props) do item[property] = value end
+            item.Parent = parentObject
+            return item
+        end
+        local cyan = Color3.fromRGB(62, 220, 255)
+        local backdrop = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(3, 7, 14), BackgroundTransparency = 0.22, BorderSizePixel = 0}, gui)
+        local panel = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0, 242), BackgroundColor3 = Color3.fromRGB(9, 17, 29), BorderSizePixel = 0, ClipsDescendants = true}, backdrop)
+        make("UISizeConstraint", {MaxSize = Vector2.new(490, 242)}, panel)
+        make("UICorner", {CornerRadius = UDim.new(0, 12)}, panel)
+        local stroke = make("UIStroke", {Color = cyan, Transparency = 0.45, Thickness = 1}, panel)
+        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(17, 33, 48), Color3.fromRGB(7, 12, 22)), Rotation = 35}, panel)
+        make("Frame", {Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 2), BorderSizePixel = 0, BackgroundColor3 = cyan}, panel)
+        local function text(value, position, size, fontSize, color, font)
+            return make("TextLabel", {Position = position, Size = size, BackgroundTransparency = 1, Font = font or Enum.Font.Gotham, Text = value, TextSize = fontSize, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, panel)
+        end
+        text("AZ  /  SYSTEM INITIALIZATION", UDim2.fromOffset(24, 20), UDim2.new(1, -115, 0, 16), 10, cyan, Enum.Font.GothamBold)
+        text("AZ AIMBOT", UDim2.fromOffset(24, 43), UDim2.new(1, -115, 0, 36), 27, Color3.fromRGB(242, 250, 255), Enum.Font.GothamBold)
+        text("PRECISION  //  CONTROL  //  VISION", UDim2.fromOffset(24, 82), UDim2.new(1, -110, 0, 16), 10, Color3.fromRGB(137, 162, 180), Enum.Font.Gotham)
+        local status = text("INITIALIZING", UDim2.fromOffset(24, 150), UDim2.new(1, -85, 0, 18), 11, Color3.fromRGB(202, 224, 235), Enum.Font.GothamBold)
+        local percent = text("00%", UDim2.new(1, -68, 0, 150), UDim2.fromOffset(44, 18), 11, cyan, Enum.Font.GothamBold)
+        percent.TextXAlignment = Enum.TextXAlignment.Right
+        local track = make("Frame", {Position = UDim2.new(0, 24, 0, 181), Size = UDim2.new(1, -48, 0, 4), BackgroundColor3 = Color3.fromRGB(36, 52, 66), BorderSizePixel = 0}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, track)
+        local fill = make("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = cyan, BorderSizePixel = 0}, track)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, fill)
+        text("AZ STUDIOS  /  OBSIDIAN INTERFACE", UDim2.fromOffset(24, 201), UDim2.new(1, -48, 0, 14), 10, Color3.fromRGB(112, 143, 158), Enum.Font.Gotham)
+        local orbit = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -55, 0, 62), Size = UDim2.fromOffset(48, 48), BackgroundTransparency = 1}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, orbit)
+        make("UIStroke", {Color = cyan, Transparency = 0.68, Thickness = 1}, orbit)
+        local dot = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = cyan, BorderSizePixel = 0}, orbit)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
+        local core = text("AZ", UDim2.new(1, -79, 0, 50), UDim2.fromOffset(48, 24), 13, cyan, Enum.Font.GothamBold)
+        core.TextXAlignment = Enum.TextXAlignment.Center
+        local start = os.clock()
+        animation = RunService.RenderStepped:Connect(function()
+            local elapsed = os.clock() - start
+            orbit.Rotation = (elapsed * 100) % 360
+            stroke.Transparency = 0.35 + 0.18 * (0.5 + 0.5 * math.sin(elapsed * 3))
+            dot.BackgroundTransparency = 0.15 + 0.45 * (0.5 + 0.5 * math.sin(elapsed * 4))
+        end)
+        setStage = function(message, progress, failed)
+            if closed then return end
+            status.Text = string.upper(message)
+            if failed then status.TextColor3 = Color3.fromRGB(255, 106, 112) end
+            percent.Text = string.format("%02d%%", math.floor(progress * 100))
+            TweenService:Create(fill, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromScale(progress, 1)}):Play()
+        end
+    end)
+    if not ok then
+        if animation then animation:Disconnect() end
+        if gui then gui:Destroy() end
+        gui = nil
+        warn("AZ loading screen unavailable: " .. tostring(err))
+    end
+    close = function(cancel)
+        if closed then return end
+        closed, cancelled = true, cancel == true
+        if animation then animation:Disconnect() end
+        if gui then gui:Destroy() end
+        if _G.AZLoadingClose == cancelBoot then _G.AZLoadingClose = nil end
+    end
+    cancelBoot = function() close(true) end
+    _G.AZLoadingClose = cancelBoot
+    return {
+        Stage = function(message, progress, failed)
+            if cancelled then error("AZ startup cancelled by a newer run") end
+            setStage(message, progress, failed)
+        end,
+        Close = function() close(false) end,
+        Cancelled = function() return cancelled end,
+    }
+end
+local boot = CreateBootOverlay()
+local function StartAZ()
 -- =============================================
 -- AIMBOT V4.0 - OBSIDIAN EDITION
 -- By AZ•Studios
 -- =============================================
 
 -- ===== OBSIDIAN LADEN =====
+boot.Stage("Connecting to interface", 0.08)
 local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
 local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+bootLibrary = Library
+boot.Stage("Loading visual modules", 0.25)
 local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
 local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+boot.Stage("Initializing systems", 0.42)
 
 -- Globale Zugriffstabellen
 local Options = Library.Options
@@ -21,6 +120,17 @@ local LocalPlayer = Players.LocalPlayer
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 local VirtualInputManager = game:GetService("VirtualInputManager")
+local connections = {}
+local shuttingDown = false
+local function Connect(signal, callback)
+    local connection = signal:Connect(callback)
+    table.insert(connections, connection)
+    return connection
+end
+bootEmergency = function()
+    shuttingDown = true
+    for _, connection in ipairs(connections) do connection:Disconnect() end
+end
 
 -- =============================================
 -- VARIABLEN
@@ -30,8 +140,26 @@ local FOV = 120
 local TargetPart = "Head"
 local AimSpeed = 50
 local AimKey = Enum.KeyCode.E
-local NearLock = false
+local Prediction = 0
+local HoldToAim = false
+local aimHeld = false
 local LockDistance = 0
+local stickyTarget, ignoreForceFields, ignoreAirborne = true, false, false
+local priority = "Screen"
+local minHealthPercent, aimYOffset, aimDeadzone = 0, 0, 0
+local showTargetMarker, showTargetInfo = true, false
+local triggerRequiresAim = false
+local triggerRange = 0
+local hitboxVisible = false
+local hitboxScale = 1
+local showDistance, displayNames, espHealthText = true, false, false
+local espMaxDistance, boxThickness = 0, 1.5
+local tracerOrigin = "Bottom"
+local espTeamColor = false
+local fpsBoost, fullbright = false, false
+local customFOV, cameraFOV = false, 70
+local crosshairVisible, showFPS = false, false
+
 
 -- ESP
 local ESPEnabled = false
@@ -46,27 +174,19 @@ local TriggerBotDelay = 0.001
 local FOVVisible = true
 local ChamsEnabled = false
 local FOVCircleFilled = false
-local AimbotFOVColor = Color3.fromRGB(255, 255, 255)
+local AimbotFOVColor = Color3.fromRGB(62, 220, 255)
+local fovAccents = true
 
 -- AIM (RAW System)
 local InstantAimlock = false
 local LegitAimlock = false
 local currentTarget = nil
 local excludedTargets = {}
-local lastTargetPos = nil
-local showLastPos = false
-local legitOffsets = {}
 
--- ESP
-local ESPBoxes = {}
-local ESPNames = {}
-local ESPHealth = {}
-local ESPDistances = {}
-local ESPHealthBars = {}
-local ESPGlow = {}
-local Tracers = {}
-local Chams = {}
-local ESPColor = Color3.fromRGB(255, 0, 0)
+-- Visual style
+local ESPColor = Color3.fromRGB(62, 220, 255)
+local espBoxStyle = "Corners"
+local espHighlightTarget = true
 
 -- SKY
 local CurrentSkyType = "Default"
@@ -81,34 +201,47 @@ local jumpValue = 50
 -- TEAM SYSTEM (NUR CIRCLE)
 -- =============================================
 
-_G.TeamList = _G.TeamList or {}
-_G.TeamCheckEnabled = _G.TeamCheckEnabled or false
-_G.ShowCircle = _G.ShowCircle ~= false
+_G.TeamList = type(_G.TeamList) == "table" and _G.TeamList or {}
+for i = #_G.TeamList, 1, -1 do
+    local player = _G.TeamList[i]
+    if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= Players or player == LocalPlayer then
+        table.remove(_G.TeamList, i)
+    end
+end
+_G.ShowCircle = false
 _G.TeamRadius = _G.TeamRadius or 3
-_G.TeamColor = _G.TeamColor or Color3.fromRGB(0, 255, 0)
+_G.TeamColor = Color3.fromRGB(62, 220, 255)
 
 local CircleRadius = 8
 local FootCircle = nil
 local TeamRings = {}
+local ShowTeamRings = false
 local WhitelistDropdown = nil
 
 -- =============================================
 -- FENSTER ERSTELLEN
 -- =============================================
 
+Library.Scheme.BackgroundColor = Color3.fromRGB(8, 15, 25)
+Library.Scheme.MainColor = Color3.fromRGB(14, 25, 38)
+Library.Scheme.AccentColor = Color3.fromRGB(62, 220, 255)
+Library.Scheme.OutlineColor = Color3.fromRGB(36, 62, 78)
+Library.Scheme.FontColor = Color3.fromRGB(230, 242, 249)
+Library:UpdateColorsUsingRegistry()
+boot.Stage("Building interface", 0.58)
 local Window = Library:CreateWindow({
-    Title = "Aimbot",
-    Footer = "V4.0 | By AZ•Studios",
+    Title = "AZ AIMBOT",
+    Footer = "AZ STUDIOS  /  OBSIDIAN EDITION",
     Center = true,
-    AutoShow = true,
+    AutoShow = false,
     Resizable = true,
     NotifySide = "Right",
     ShowCustomCursor = true,
     CornerRadius = 10,
     Icon = "rbxassetid://114073984598202",
-    Background = "rbxassetid://114073984598202",
-    AccentColor = Color3.fromRGB(255, 0, 0),
-    BackgroundColor = Color3.fromRGB(0, 0, 0),
+    ToggleKeybind = Enum.KeyCode.Insert,
+    GlobalSearch = true,
+    Animations = {ToggleWindow = true, TabSwitch = true, Groupbox = true, Dropdown = true, KeyPicker = true},
 })
 
 -- =============================================
@@ -120,6 +253,7 @@ local Tabs = {
     ESP = Window:AddTab("ESP", "eye"),
     Team = Window:AddTab("Team", "users"),
     Misc = Window:AddTab("Misc", "settings"),
+    Performance = Window:AddTab("Performance", "zap"),
     UISettings = Window:AddTab("UI Settings", "settings"),
 }
 
@@ -135,7 +269,14 @@ Circle.NumSides = 100
 Circle.Filled = false
 Circle.Transparency = 1
 Circle.Radius = FOV
+local fovTicks = {}
+for i = 1, 4 do
+    local line = Drawing.new("Line")
+    line.Visible, line.Thickness, line.Transparency = false, 1.5, 1
+    fovTicks[i] = line
+end
 
+local IsTargetValid
 local function UpdateFOVColor()
     if currentTarget and IsTargetValid(currentTarget) then
         Circle.Color = Color3.fromRGB(0, 255, 0)
@@ -144,7 +285,13 @@ local function UpdateFOVColor()
     end
 end
 
-RunService.RenderStepped:Connect(function()
+Connect(RunService.RenderStepped, function()
+    Camera = workspace.CurrentCamera
+    if not Camera then
+        Circle.Visible = false
+        for _, line in ipairs(fovTicks) do line.Visible = false end
+        return
+    end
     Circle.Position = Vector2.new(
         Camera.ViewportSize.X / 2,
         Camera.ViewportSize.Y / 2
@@ -154,6 +301,13 @@ RunService.RenderStepped:Connect(function()
     Circle.Filled = FOVCircleFilled
     Circle.Transparency = FOVCircleFilled and 0.3 or 1
     UpdateFOVColor()
+    local center = Circle.Position
+    local directions = {Vector2.new(1, 0), Vector2.new(-1, 0), Vector2.new(0, 1), Vector2.new(0, -1)}
+    for i, direction in ipairs(directions) do
+        local line = fovTicks[i]
+        line.From, line.To = center + direction * (FOV + 3), center + direction * (FOV + 9)
+        line.Color, line.Visible = Circle.Color, FOVVisible and fovAccents
+    end
 end)
 
 -- =============================================
@@ -167,7 +321,7 @@ FootCircle.CanCollide = false
 FootCircle.CanTouch = false
 FootCircle.CanQuery = false
 FootCircle.Material = Enum.Material.Neon
-FootCircle.Color = Color3.fromRGB(0, 170, 255)
+FootCircle.Color = Color3.fromRGB(62, 220, 255)
 FootCircle.Transparency = _G.ShowCircle and 0.35 or 1
 FootCircle.Shape = Enum.PartType.Cylinder
 FootCircle.Size = Vector3.new(0.2, CircleRadius * 2, CircleRadius * 2)
@@ -178,154 +332,123 @@ FootCircle.Parent = workspace
 -- TARGET CIRCLE
 -- =============================================
 
-local targetCircle = Instance.new("Part")
-targetCircle.Name = "TargetCircle"
-targetCircle.Shape = Enum.PartType.Cylinder
-targetCircle.Size = Vector3.new(0.2, 4, 4)
-targetCircle.Color = Color3.fromRGB(255, 0, 0)
-targetCircle.Material = Enum.Material.Neon
-targetCircle.Transparency = 0.4
-targetCircle.Anchored = true
-targetCircle.CanCollide = false
-targetCircle.CanTouch = false
-targetCircle.CanQuery = false
-targetCircle.Transparency = 1
-targetCircle.Parent = workspace
+local targetCircle = Drawing.new("Circle")
+targetCircle.Visible, targetCircle.Filled = false, false
+targetCircle.Color, targetCircle.Thickness = Color3.fromRGB(255, 184, 78), 2
+targetCircle.NumSides, targetCircle.Radius, targetCircle.Transparency = 36, 10, 1
+local previousEmergency = bootEmergency
+bootEmergency = function()
+    previousEmergency()
+    pcall(function() Circle:Remove() end)
+    for _, line in ipairs(fovTicks) do pcall(function() line:Remove() end) end
+    pcall(function() FootCircle:Destroy() end)
+    pcall(function() targetCircle:Remove() end)
+    for _, ring in pairs(TeamRings) do pcall(function() ring:Destroy() end) end
+end
 
--- =============================================
--- TEAM RING FUNKTIONEN
--- =============================================
+-- Roster is session-only; a player reference never belongs in a saved config.
+local UpdateAllRings, RefreshWhitelistDropdown
+local syncingWhitelist = false
+local teamStatusLabel
 
-function UpdateAllRings()
-    for player, ring in pairs(TeamRings) do
-        if ring then ring:Destroy() end
+local function GetWhitelistOptions(excludedPlayer)
+    local options = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player ~= excludedPlayer then
+            table.insert(options, player.Name .. "/" .. player.DisplayName)
+        end
     end
-    TeamRings = {}
-    if not _G.TeamCheckEnabled then return end
-    if not _G.ShowCircle then return end
+    table.sort(options)
+    return options
+end
+
+local function UpdateTeamStatus()
+    if teamStatusLabel then
+        teamStatusLabel:SetText(string.format("Protected players: %d  |  Selection is session-only", #_G.TeamList))
+    end
+end
+
+RefreshWhitelistDropdown = function(excludedPlayer)
+    if not WhitelistDropdown then UpdateTeamStatus() return end
+    local selected = {}
     for _, player in ipairs(_G.TeamList) do
-        if typeof(player) == "Instance" and player:IsA("Player") and player ~= LocalPlayer then
-            local Character = workspace:FindFirstChild(player.Name)
-            if Character then
-                local RootPart = Character:FindFirstChild("HumanoidRootPart")
-                if RootPart then
-                    local Ring = Instance.new("Part")
-                    Ring.Name = "TeamRing_" .. player.Name
-                    Ring.Anchored = true
-                    Ring.CanCollide = false
-                    Ring.CanTouch = false
-                    Ring.CanQuery = false
-                    Ring.Material = Enum.Material.Neon
-                    Ring.Color = _G.TeamColor
-                    Ring.Transparency = 0.35
-                    Ring.Shape = Enum.PartType.Cylinder
-                    Ring.Size = Vector3.new(0.2, _G.TeamRadius * 2, _G.TeamRadius * 2)
-                    Ring.CFrame = CFrame.new(RootPart.Position.X, RootPart.Position.Y - 1.5, RootPart.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
-                    Ring.Parent = workspace
-                    TeamRings[player] = Ring
-                end
-            end
+        if player ~= excludedPlayer and player.Parent == Players then
+            selected[player.Name .. "/" .. player.DisplayName] = true
+        end
+    end
+    syncingWhitelist = true
+    WhitelistDropdown:SetValues(GetWhitelistOptions(excludedPlayer))
+    WhitelistDropdown:SetValue(selected)
+    syncingWhitelist = false
+    UpdateTeamStatus()
+end
+
+UpdateAllRings = function()
+    for player, ring in pairs(TeamRings) do
+        if not ShowTeamRings or not table.find(_G.TeamList, player) or player.Parent ~= Players then
+            ring:Destroy()
+            TeamRings[player] = nil
+        end
+    end
+    if not ShowTeamRings then return end
+    for _, player in ipairs(_G.TeamList) do
+        if player ~= LocalPlayer and player.Parent == Players and not TeamRings[player] then
+            local ring = Instance.new("Part")
+            ring.Name = "AZ_TeamRing"
+            ring.Anchored, ring.CanCollide, ring.CanTouch, ring.CanQuery = true, false, false, false
+            ring.Material, ring.Shape = Enum.Material.Neon, Enum.PartType.Cylinder
+            ring.Transparency = 1
+            ring.Parent = workspace
+            TeamRings[player] = ring
         end
     end
 end
 
-local function UpdateFootCircle()
-    if not FootCircle then return end
-    FootCircle.Size = Vector3.new(0.2, CircleRadius * 2, CircleRadius * 2)
-end
-
-RunService.RenderStepped:Connect(function()
-    local Character = LocalPlayer.Character
-    if not Character then FootCircle.Transparency = 1 return end
-    local RootPart = Character:FindFirstChild("HumanoidRootPart")
-    if not RootPart then FootCircle.Transparency = 1 return end
-
-    FootCircle.Size = Vector3.new(0.2, CircleRadius * 2, CircleRadius * 2)
-    FootCircle.Transparency = _G.ShowCircle and 0.35 or 1
-    FootCircle.CFrame = CFrame.new(RootPart.Position.X, RootPart.Position.Y - 1.5, RootPart.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
-
-    if not _G.TeamCheckEnabled or not _G.ShowCircle then return end
+Connect(RunService.RenderStepped, function()
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if root and root:IsA("BasePart") and _G.ShowCircle then
+        FootCircle.Size = Vector3.new(0.08, CircleRadius * 2, CircleRadius * 2)
+        FootCircle.Transparency = 0.55
+        FootCircle.CFrame = CFrame.new(root.Position.X, root.Position.Y - 2.8, root.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
+    else
+        FootCircle.Transparency = 1
+    end
     for player, ring in pairs(TeamRings) do
-        if ring and ring.Parent then
-            local Character2 = workspace:FindFirstChild(player.Name)
-            if Character2 then
-                local RootPart2 = Character2:FindFirstChild("HumanoidRootPart")
-                if RootPart2 then
-                    ring.CFrame = CFrame.new(RootPart2.Position.X, RootPart2.Position.Y - 1.5, RootPart2.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
-                    ring.Size = Vector3.new(0.2, _G.TeamRadius * 2, _G.TeamRadius * 2)
-                    ring.Color = _G.TeamColor
-                    ring.Transparency = 0.35
-                else
-                    ring.Transparency = 1
-                end
-            else
-                ring.Transparency = 1
-            end
+        local other = player.Character
+        local otherRoot = other and other:FindFirstChild("HumanoidRootPart")
+        if otherRoot and otherRoot:IsA("BasePart") then
+            ring.CFrame = CFrame.new(otherRoot.Position.X, otherRoot.Position.Y - 2.8, otherRoot.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
+            ring.Size = Vector3.new(0.08, _G.TeamRadius * 2, _G.TeamRadius * 2)
+            ring.Color, ring.Transparency = _G.TeamColor, 0.5
+        else
+            ring.Transparency = 1
         end
     end
 end)
 
-function AddPlayersInCircleToTeam()
-    local MyCharacter = LocalPlayer.Character
-    if not MyCharacter then return end
-    local MyRootPart = MyCharacter:FindFirstChild("HumanoidRootPart")
-    if not MyRootPart then return end
-
-    local function IsInCircle(pos)
-        local distance = (pos - MyRootPart.Position).Magnitude
-        return distance <= CircleRadius
+local function AddPlayersInCircleToTeam()
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root or not root:IsA("BasePart") then
+        Library:Notify({Title = "Roster", Description = "Your character is not ready yet.", Time = 3})
+        return
     end
-
-    for _, Player in ipairs(Players:GetPlayers()) do
-        if Player ~= LocalPlayer then
-            local Character = workspace:FindFirstChild(Player.Name)
-            if Character then
-                local OtherRootPart = Character:FindFirstChild("HumanoidRootPart")
-                if OtherRootPart then
-                    local pos = OtherRootPart.Position
-                    if IsInCircle(pos) then
-                        local AlreadyInTeam = false
-                        for _, TeamPlayer in ipairs(_G.TeamList) do
-                            if TeamPlayer == Player then AlreadyInTeam = true break end
-                        end
-                        if not AlreadyInTeam then
-                            table.insert(_G.TeamList, Player)
-                        end
-                    end
-                end
+    local count = 0
+    for _, player in ipairs(Players:GetPlayers()) do
+        local other = player.Character
+        local part = other and other:FindFirstChild("HumanoidRootPart")
+        if player ~= LocalPlayer and part and part:IsA("BasePart") and not table.find(_G.TeamList, player) then
+            local delta = part.Position - root.Position
+            if Vector2.new(delta.X, delta.Z).Magnitude <= CircleRadius then
+                table.insert(_G.TeamList, player)
+                count = count + 1
             end
         end
     end
     UpdateAllRings()
     RefreshWhitelistDropdown()
-    Library:Notify({
-        Title = "Team",
-        Description = "Players in the circle were added to the team.",
-        Time = 3
-    })
-end
-
--- =============================================
--- WHITELIST DROPDOWN FUNKTIONEN
--- =============================================
-
-function GetWhitelistOptions()
-    local options = {}
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer then
-            local displayName = player.DisplayName or player.Name
-            local optionText = player.Name .. "/" .. displayName
-            table.insert(options, optionText)
-        end
-    end
-    return options
-end
-
-function RefreshWhitelistDropdown()
-    if WhitelistDropdown then
-        local newOptions = GetWhitelistOptions()
-        WhitelistDropdown:SetValues(newOptions)
-    end
+    Library:Notify({Title = "Roster updated", Description = string.format("Added %d player(s) within the horizontal radius.", count), Time = 3})
 end
 
 -- =============================================
@@ -335,10 +458,11 @@ end
 local function IsVisible(Target)
     if not WallCheckEnabled then return true end
     local Origin = Camera.CFrame.Position
-    local Direction = (Target.Position - Origin).Unit * 5000
+    local Direction = Target.Position - Origin
+    if Direction.Magnitude < 0.001 then return true end
     local Params = RaycastParams.new()
     Params.FilterType = Enum.RaycastFilterType.Blacklist
-    Params.FilterDescendantsInstances = { LocalPlayer.Character }
+    Params.FilterDescendantsInstances = LocalPlayer.Character and { LocalPlayer.Character } or {}
     Params.IgnoreWater = true
     local Result = workspace:Raycast(Origin, Direction, Params)
     if Result then
@@ -348,11 +472,10 @@ local function IsVisible(Target)
 end
 
 local function IsEnemy(player)
-    if not TeamCheckEnabled then return true end
     for _, teamPlayer in pairs(_G.TeamList) do
         if teamPlayer == player then return false end
     end
-    if LocalPlayer.Team and player.Team then
+    if TeamCheckEnabled and LocalPlayer.Team and player.Team then
         return LocalPlayer.Team ~= player.Team
     end
     return true
@@ -401,7 +524,7 @@ local SkyPresets = {
         MoonAngularSize = 11,
         SunAngularSize = 11,
         StarCount = 3000,
-        CelestialBodiesShown = 3,
+        CelestialBodiesShown = true,
     },
     Orange = {
         SkyboxBk = "rbxassetid://75806894209584",
@@ -415,7 +538,7 @@ local SkyPresets = {
         MoonAngularSize = 11,
         SunAngularSize = 11,
         StarCount = 3000,
-        CelestialBodiesShown = 3,
+        CelestialBodiesShown = true,
     },
     Pink = {
         SkyboxBk = "rbxassetid://12635309703",
@@ -429,7 +552,7 @@ local SkyPresets = {
         MoonAngularSize = 11,
         SunAngularSize = 11,
         StarCount = 3000,
-        CelestialBodiesShown = 3,
+        CelestialBodiesShown = true,
     },
     Universe = {
         SkyboxBk = "rbxassetid://600830446",
@@ -443,7 +566,7 @@ local SkyPresets = {
         MoonAngularSize = 11,
         SunAngularSize = 11,
         StarCount = 3000,
-        CelestialBodiesShown = 3,
+        CelestialBodiesShown = true,
     },
     Aesthetic = {
         SkyboxBk = "rbxassetid://15983968922",
@@ -457,7 +580,7 @@ local SkyPresets = {
         MoonAngularSize = 11,
         SunAngularSize = 11,
         StarCount = 3000,
-        CelestialBodiesShown = 3,
+        CelestialBodiesShown = true,
     },
     Space = {
         SkyboxBk = "http://www.roblox.com/asset/?id=166509999",
@@ -471,13 +594,19 @@ local SkyPresets = {
         MoonAngularSize = 11,
         SunAngularSize = 11,
         StarCount = 3000,
-        CelestialBodiesShown = 3,
+        CelestialBodiesShown = true,
     },
 }
 
+local skyChanged = false
+local originalSkies = {}
+for _, sky in ipairs(Lighting:GetChildren()) do
+    if sky:IsA("Sky") then table.insert(originalSkies, sky:Clone()) end
+end
 local function SetSky(skyName)
     local preset = SkyPresets[skyName]
     if not preset then return end
+    skyChanged = true
     for _, v in pairs(Lighting:GetChildren()) do
         if v:IsA("Sky") then v:Destroy() end
     end
@@ -491,55 +620,88 @@ local function SetSky(skyName)
 end
 
 local function ResetSky()
-    SetSky("Default")
+    if not skyChanged then return end
+    for _, sky in ipairs(Lighting:GetChildren()) do
+        if sky:IsA("Sky") then sky:Destroy() end
+    end
+    for _, sky in ipairs(originalSkies) do sky:Clone().Parent = Lighting end
+    CurrentSkyType = "Default"
+    skyChanged = false
 end
 
 -- =============================================
 -- TARGET-VALIDIERUNG (zentral)
 -- =============================================
 
-local function IsTargetValid(player)
-    if not player then return false end
-    local char = player.Character
-    if not char then return false end
-    local hum = char:FindFirstChild("Humanoid")
-    if not hum or hum.Health <= 0 then return false end
-    local part = char:FindFirstChild(TargetPart)
-    if not part then return false end
-    if not IsVisible(part) then return false end
-    if not IsEnemy(player) then return false end
-
-    if LockDistance > 0 then
-        local distance = (part.Position - Camera.CFrame.Position).Magnitude
-        if distance > LockDistance then return false end
+local function GetAimPart(character)
+    if not character or not Camera then return nil end
+    local names
+    if TargetPart == "Closest" then
+        names = {"Head", "UpperTorso", "Torso", "HumanoidRootPart"}
+    elseif TargetPart == "Torso" then
+        names = {"UpperTorso", "Torso", "HumanoidRootPart"}
+    else
+        names = {TargetPart}
     end
-
-    local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
-    if not onScreen then return false end
-    local dist = (Vector2.new(pos.X, pos.Y) - Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)).Magnitude
-    if dist > FOV then return false end
-    return true
-end
-
-local function GetTargets()
-    local Targets = {}
-    for _, Player in pairs(Players:GetPlayers()) do
-        if Player ~= LocalPlayer and not table.find(excludedTargets, Player) then
-            if IsTargetValid(Player) then
-                local part = Player.Character[TargetPart]
-                local pos = Camera:WorldToViewportPoint(part.Position)
-                local dist = (Vector2.new(pos.X, pos.Y) - Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)).Magnitude
-                local playerDist = (part.Position - Camera.CFrame.Position).Magnitude
-                table.insert(Targets, { Part = part, Distance = dist, Player = Player, PlayerDist = playerDist })
+    local best, bestDistance
+    for _, name in ipairs(names) do
+        local part = character:FindFirstChild(name)
+        if part and part:IsA("BasePart") then
+            if TargetPart ~= "Closest" then return part end
+            local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
+            if onScreen and pos.Z > 0 then
+                local distance = (Vector2.new(pos.X, pos.Y) - Camera.ViewportSize / 2).Magnitude
+                if not bestDistance or distance < bestDistance then best, bestDistance = part, distance end
             end
         end
     end
-    if NearLock then
-        table.sort(Targets, function(a, b) return a.PlayerDist < b.PlayerDist end)
-    else
-        table.sort(Targets, function(a, b) return a.Distance < b.Distance end)
+    return best
+end
+
+local function IsPlayerEligible(player)
+    if not Camera or not player or player.Parent ~= Players or player == LocalPlayer then return false end
+    local char = player.Character
+    if not char then return false end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health <= 0 or hum.MaxHealth <= 0 then return false end
+    if hum.Health / hum.MaxHealth * 100 < minHealthPercent then return false end
+    if ignoreForceFields and char:FindFirstChildOfClass("ForceField") then return false end
+    if ignoreAirborne and hum.FloorMaterial == Enum.Material.Air then return false end
+    return IsEnemy(player)
+end
+
+IsTargetValid = function(player)
+    if not IsPlayerEligible(player) then return false end
+    local char = player.Character
+    local part = GetAimPart(char)
+    if not part or not IsVisible(part) then return false end
+    if LockDistance > 0 and (part.Position - Camera.CFrame.Position).Magnitude > LockDistance then return false end
+    local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
+    if not onScreen or pos.Z <= 0 then return false end
+    return (Vector2.new(pos.X, pos.Y) - Camera.ViewportSize / 2).Magnitude <= FOV
+end
+
+local function GetTargets()
+    local targets = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and not table.find(excludedTargets, player) and IsTargetValid(player) then
+            local part = GetAimPart(player.Character)
+            local hum = player.Character:FindFirstChildOfClass("Humanoid")
+            if part and hum then
+                local pos = Camera:WorldToViewportPoint(part.Position)
+                table.insert(targets, { Player = player, Part = part,
+                    Distance = (Vector2.new(pos.X, pos.Y) - Camera.ViewportSize / 2).Magnitude,
+                    PlayerDist = (part.Position - Camera.CFrame.Position).Magnitude,
+                    Health = hum.Health / hum.MaxHealth })
+            end
+        end
     end
-    return Targets
+    table.sort(targets, function(a, b)
+        if priority == "Lowest health" then return a.Health < b.Health end
+        if priority == "Nearest" then return a.PlayerDist < b.PlayerDist end
+        return a.Distance < b.Distance
+    end)
+    return targets
 end
 
 -- =============================================
@@ -553,8 +715,7 @@ local function SkipCurrentTarget()
                 table.insert(excludedTargets, currentTarget)
             end
             currentTarget = nil
-            showLastPos = false
-            if targetCircle then targetCircle.Transparency = 1 end
+            if targetCircle then targetCircle.Visible = false end
             Library:Notify({
                 Title = "Target Skip",
                 Description = "Current target skipped.",
@@ -580,106 +741,31 @@ end
 -- AIM (RAW System + Target-Halte-Logik)
 -- =============================================
 
-local function AimAtTargets(Targets)
-        if currentTarget then
-        if IsTargetValid(currentTarget) then
-            local part = currentTarget.Character[TargetPart]
-            local targetPos = part.Position
-
-            if LegitAimlock then
-                if not legitOffsets[currentTarget] then
-                    local offsetX = (math.random() * 3 - 1.5)
-                    local offsetY = (math.random() * 3 - 1.5)
-                    legitOffsets[currentTarget] = Vector3.new(offsetX, offsetY, 0)
-                end
-                local offset = legitOffsets[currentTarget]
-                local worldOffset = part.CFrame:VectorToWorldSpace(offset)
-                targetPos = targetPos + worldOffset
-            end
-
-            if targetCircle then
-                targetCircle.Transparency = 0.4
-                targetCircle.CFrame = CFrame.new(targetPos) * CFrame.Angles(0, 0, math.rad(90))
-            end
-            local currentCF = Camera.CFrame
-            local targetCF = CFrame.new(currentCF.Position, targetPos)
-
-            if InstantAimlock then
-                Camera.CFrame = targetCF
-            elseif LegitAimlock then
-                if AimSpeed > 0 then
-                    local relative = currentCF:ToObjectSpace(targetCF)
-                    local angles = Vector3.new(
-                        math.atan2(-relative.LookVector.Y, relative.LookVector.Z),
-                        math.atan2(relative.LookVector.X, relative.LookVector.Z),
-                        0
-                    )
-                    local maxAngle = math.rad(AimSpeed * 0.1)
-                    local clampedAngles = Vector3.new(
-                        math.clamp(angles.X, -maxAngle, maxAngle),
-                        math.clamp(angles.Y, -maxAngle, maxAngle),
-                        0
-                    )
-                    Camera.CFrame = currentCF * CFrame.fromEulerAnglesXYZ(clampedAngles.X, clampedAngles.Y, 0)
-                else
-                    Camera.CFrame = targetCF
-                end
-            end
-            showLastPos = false
-            return
-        else
-            currentTarget = nil
-            legitOffsets[currentTarget] = nil
-            if targetCircle then targetCircle.Transparency = 1 end
-            for i = #excludedTargets, 1, -1 do
-                if not IsTargetValid(excludedTargets[i]) then
-                    table.remove(excludedTargets, i)
-                end
-            end
-        end
-    end
-
-    if #Targets > 0 then
-        local targetData = Targets[1]
-        if targetData and targetData.Player then
-            currentTarget = targetData.Player
-            if LegitAimlock then
-                legitOffsets[currentTarget] = nil
-            end
-            local targetPos = targetData.Part.Position
-            if targetCircle then
-                targetCircle.Transparency = 0.4
-                targetCircle.CFrame = CFrame.new(targetPos) * CFrame.Angles(0, 0, math.rad(90))
-            end
-            local currentCF = Camera.CFrame
-            local targetCF = CFrame.new(currentCF.Position, targetPos)
-            if InstantAimlock then
-                Camera.CFrame = targetCF
-            elseif LegitAimlock then
-                if AimSpeed > 0 then
-                    local relative = currentCF:ToObjectSpace(targetCF)
-                    local angles = Vector3.new(
-                        math.atan2(-relative.LookVector.Y, relative.LookVector.Z),
-                        math.atan2(relative.LookVector.X, relative.LookVector.Z),
-                        0
-                    )
-                    local maxAngle = math.rad(AimSpeed * 0.1)
-                    local clampedAngles = Vector3.new(
-                        math.clamp(angles.X, -maxAngle, maxAngle),
-                        math.clamp(angles.Y, -maxAngle, maxAngle),
-                        0
-                    )
-                    Camera.CFrame = currentCF * CFrame.fromEulerAnglesXYZ(clampedAngles.X, clampedAngles.Y, 0)
-                else
-                    Camera.CFrame = targetCF
-                end
-            end
-            showLastPos = false
-        end
-    else
-        if targetCircle then targetCircle.Transparency = 1 end
+local function AimAtTargets(Targets, dt)
+    if currentTarget and not IsTargetValid(currentTarget) then
         currentTarget = nil
-        showLastPos = false
+    end
+    if not stickyTarget then currentTarget = Targets[1] and Targets[1].Player end
+    if not currentTarget and Targets[1] then currentTarget = Targets[1].Player end
+    if not currentTarget then targetCircle.Visible = false return end
+
+    local part = GetAimPart(currentTarget.Character)
+    if not part then currentTarget = nil targetCircle.Visible = false return end
+    local targetPos = part.Position + part.AssemblyLinearVelocity * Prediction + Vector3.new(0, aimYOffset, 0)
+    local markerPos, markerOnScreen = Camera:WorldToViewportPoint(targetPos)
+    targetCircle.Position = Vector2.new(markerPos.X, markerPos.Y)
+    targetCircle.Visible = showTargetMarker and markerOnScreen and markerPos.Z > 0
+    local currentCF = Camera.CFrame
+    if (targetPos - currentCF.Position).Magnitude < 0.001 then return end
+    local projected = Camera:WorldToViewportPoint(targetPos)
+    if projected.Z > 0 and (Vector2.new(projected.X, projected.Y) - Camera.ViewportSize / 2).Magnitude <= aimDeadzone then return end
+    local targetCF = CFrame.lookAt(currentCF.Position, targetPos)
+    if InstantAimlock or AimSpeed == 0 then
+        Camera.CFrame = targetCF
+    else
+        -- Exponential smoothing is stable across different frame rates.
+        local alpha = 1 - math.exp(-AimSpeed * math.min(dt, 0.1) / 10)
+        Camera.CFrame = currentCF:Lerp(targetCF, alpha)
     end
 end
 
@@ -701,54 +787,127 @@ end
 -- =============================================
 
 local lastShot = 0
-
-local function TriggerBot()
-    if not TriggerBotEnabled then return end
-    local targets = GetTargets()
-    if #targets == 0 then return end
-    if tick() - lastShot < TriggerBotDelay then return end
-    VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
-    task.wait(0.001)
-    VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
-    lastShot = tick()
+local mousePressed = false
+local function ReleaseTrigger()
+    if mousePressed then
+        mousePressed = false
+        pcall(function() VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0) end)
+    end
 end
 
--- =============================================
--- RENDER LOOP
--- =============================================
+local function TriggerBot()
+    if not TriggerBotEnabled or not Camera or (triggerRequiresAim and not (InstantAimlock or LegitAimlock)) or (triggerRequiresAim and HoldToAim and not aimHeld) then return end
+    if mousePressed or os.clock() - lastShot < TriggerBotDelay then return end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = LocalPlayer.Character and { LocalPlayer.Character } or {}
+    params.IgnoreWater = true
+    local result = workspace:Raycast(Camera.CFrame.Position, Camera.CFrame.LookVector * (triggerRange > 0 and triggerRange or (LockDistance > 0 and LockDistance or 5000)), params)
+    if not result then return end
+    local hit = result.Instance
+    local player
+    while hit and hit ~= workspace do
+        if hit:IsA("Model") then player = Players:GetPlayerFromCharacter(hit) end
+        if player then break end
+        hit = hit.Parent
+    end
+    if not IsPlayerEligible(player) or table.find(excludedTargets, player) then return end
+    lastShot = os.clock()
+    local ok = pcall(function()
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+        mousePressed = true
+    end)
+    if ok then task.delay(0.03, ReleaseTrigger) end
+    if not ok then
+        TriggerBotEnabled = false
+        if Toggles.TriggerBot then Toggles.TriggerBot:SetValue(false) end
+        Library:Notify({ Title = "Trigger Bot", Description = "Mouse input is not supported by this executor.", Time = 4 })
+    end
+end
 
-RunService.RenderStepped:Connect(function()
-    if InstantAimlock or LegitAimlock then
-        local Targets = GetTargets()
-        AimAtTargets(Targets)
+Connect(RunService.RenderStepped, function(dt)
+    Camera = workspace.CurrentCamera
+    if not Camera then return end
+    if (InstantAimlock or LegitAimlock) and (not HoldToAim or aimHeld) then
+        AimAtTargets(GetTargets(), dt)
     else
-        if targetCircle then targetCircle.Transparency = 1 end
+        targetCircle.Visible = false
         currentTarget = nil
-        showLastPos = false
     end
     TriggerBot()
     CleanupExcludedTargets()
+end)
+
+-- Lightweight overlays are independent of ESP and removed on unload.
+local targetText = Drawing.new("Text")
+targetText.Size, targetText.Center, targetText.Outline = 14, true, true
+local fpsText = Drawing.new("Text")
+fpsText.Size, fpsText.Outline, fpsText.Color = 14, true, Color3.new(1, 1, 1)
+local crossH, crossV = Drawing.new("Line"), Drawing.new("Line")
+local previousOverlayEmergency = bootEmergency
+bootEmergency = function()
+    previousOverlayEmergency()
+    for _, drawing in ipairs({targetText, fpsText, crossH, crossV}) do pcall(function() drawing:Remove() end) end
+end
+for _, line in ipairs({crossH, crossV}) do line.Color = Color3.new(1, 1, 1) line.Thickness = 1 end
+local fpsAverage = 60
+Connect(RunService.RenderStepped, function(dt)
+    if not Camera then targetText.Visible = false fpsText.Visible = false crossH.Visible = false crossV.Visible = false return end
+    fpsAverage = fpsAverage * 0.9 + (1 / math.max(dt, 0.0001)) * 0.1
+    fpsText.Visible = showFPS
+    fpsText.Position = Vector2.new(10, 10)
+    fpsText.Text = string.format("FPS: %d", math.floor(fpsAverage + 0.5))
+    targetText.Visible = showTargetInfo and currentTarget ~= nil
+    targetText.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2 + FOV + 12)
+    targetText.Color = Color3.new(1, 1, 1)
+    if currentTarget then targetText.Text = "Target: " .. currentTarget.Name end
+    local center = Camera.ViewportSize / 2
+    crossH.From, crossH.To = center - Vector2.new(6, 0), center + Vector2.new(6, 0)
+    crossV.From, crossV.To = center - Vector2.new(0, 6), center + Vector2.new(0, 6)
+    crossH.Visible, crossV.Visible = crosshairVisible, crosshairVisible
 end)
 
 -- =============================================
 -- SPEED & JUMP LOOP
 -- =============================================
 
-RunService.Heartbeat:Connect(function()
-    local char = LocalPlayer.Character
-    if not char then return end
-    local hum = char:FindFirstChild("Humanoid")
-    if not hum then return end
-
-    if speedEnabled then
-        hum.WalkSpeed = speedValue
-    else
-        hum.WalkSpeed = 16
+local modifiedHumanoid, originalSpeed, originalJump
+local speedApplied, jumpApplied = false, false
+local function RestoreMovement()
+    if modifiedHumanoid and modifiedHumanoid.Parent then
+        if speedApplied and originalSpeed then modifiedHumanoid.WalkSpeed = originalSpeed end
+        if jumpApplied and originalJump then modifiedHumanoid.JumpPower = originalJump end
     end
-    if jumpEnabled then
-        hum.JumpPower = jumpValue
-    else
-        hum.JumpPower = 50
+    modifiedHumanoid, originalSpeed, originalJump = nil, nil, nil
+    speedApplied, jumpApplied = false, false
+end
+Connect(RunService.Heartbeat, function()
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum ~= modifiedHumanoid then RestoreMovement() end
+    if not hum then return end
+    if speedEnabled or jumpEnabled then
+        if not modifiedHumanoid then
+            modifiedHumanoid, originalSpeed, originalJump = hum, hum.WalkSpeed, hum.JumpPower
+        end
+        if speedEnabled then
+            if not speedApplied then originalSpeed = hum.WalkSpeed end
+            hum.WalkSpeed = speedValue
+            speedApplied = true
+        elseif speedApplied then
+            hum.WalkSpeed = originalSpeed
+            speedApplied = false
+        end
+        if jumpEnabled then
+            if not jumpApplied then originalJump = hum.JumpPower end
+            hum.JumpPower = jumpValue
+            jumpApplied = true
+        elseif jumpApplied then
+            hum.JumpPower = originalJump
+            jumpApplied = false
+        end
+    elseif modifiedHumanoid then
+        RestoreMovement()
     end
 end)
 
@@ -756,10 +915,13 @@ end)
 -- KEYBINDS (Q + Circle-Button für Controller)
 -- =============================================
 
-UserInputService.InputBegan:Connect(function(input)
-    if input.KeyCode == AimKey then
+Connect(UserInputService.InputBegan, function(input, processed)
+    if processed or UserInputService:GetFocusedTextBox() then return end
+    if input.KeyCode == AimKey and HoldToAim then
+        aimHeld = true
+    elseif input.KeyCode == AimKey then
         InstantAimlock = not InstantAimlock
-        if InstantAimlock then LegitAimlock = false end
+        if Toggles.InstantAimlock then Toggles.InstantAimlock:SetValue(InstantAimlock) end
         Library:Notify({
             Title = "Aimlock",
             Description = InstantAimlock and "Instant Aimlock Enabled" or "Instant Aimlock Disabled",
@@ -777,257 +939,209 @@ UserInputService.InputBegan:Connect(function(input)
         SkipCurrentTarget()
     end
 
-    if input.KeyCode == Enum.KeyCode.Insert or input.KeyCode == Enum.KeyCode.K then
-        Window:Toggle()
-    end
 end)
 
--- =============================================
--- PLAYER JOIN / MOD WARNING
--- =============================================
+Connect(Players.PlayerAdded, function() RefreshWhitelistDropdown() end)
 
-Players.PlayerAdded:Connect(function(player)
-    if player.Name == "RMilan3" then
-        for i = 1, 5 do
-            Library:Notify({
-                Title = "⚠️ MOD JOINED",
-                Description = "RMilan3 has joined the server!",
-                Time = 5
-            })
-            if i < 5 then task.wait(1) end
-        end
-    end
+Connect(UserInputService.InputEnded, function(input)
+    if input.KeyCode == AimKey then aimHeld = false end
 end)
 
--- =============================================
--- ESP CLEANUP
--- =============================================
+-- ESP objects are owned per player and reused every frame. No character properties are modified.
+local ESPObjects = {}
+local function RemoveESPPlayer(player)
+    local object = ESPObjects[player]
+    if not object then return end
+    for _, drawing in pairs(object.drawings) do drawing:Remove() end
+    if object.cham then object.cham:Destroy() end
+    if object.hitbox then object.hitbox:Destroy() end
+    ESPObjects[player] = nil
+end
 
 local function CleanupESP()
-    for _, box in pairs(ESPBoxes) do box:Remove() end
-    for _, name in pairs(ESPNames) do name:Remove() end
-    for _, health in pairs(ESPHealth) do health:Remove() end
-    for _, dist in pairs(ESPDistances) do dist:Remove() end
-    for _, bar in pairs(ESPHealthBars) do bar:Remove() end
-    for _, glow in pairs(ESPGlow) do glow:Remove() end
-    for _, tracer in pairs(Tracers) do tracer:Remove() end
-    for _, cham in pairs(Chams) do cham:Destroy() end
-    ESPBoxes = {}
-    ESPNames = {}
-    ESPHealth = {}
-    ESPDistances = {}
-    ESPHealthBars = {}
-    ESPGlow = {}
-    Tracers = {}
-    Chams = {}
+    for player in pairs(ESPObjects) do RemoveESPPlayer(player) end
 end
 
--- =============================================
--- ESP UPDATE (futuristisches Design)
--- =============================================
+local function GetDrawing(object, name, kind)
+    local drawing = object.drawings[name]
+    if drawing then return drawing end
+    drawing = Drawing.new(kind)
+    drawing.Visible = false
+    drawing.Transparency = 1
+    if kind == "Text" then
+        drawing.Size, drawing.Center, drawing.Outline = 13, true, true
+        drawing.OutlineColor = Color3.new(0, 0, 0)
+    elseif kind == "Square" then
+        drawing.Filled, drawing.Thickness = false, 1
+    elseif kind == "Line" then
+        drawing.Thickness = 1
+    end
+    object.drawings[name] = drawing
+    return drawing
+end
+
+-- Project actual character bounds, with a conservative fallback near the camera plane.
+local function GetScreenBounds(character, root)
+    local rootPos, onScreen = Camera:WorldToViewportPoint(root.Position)
+    if not onScreen or rootPos.Z <= 0.1 then return nil end
+    local ok, cf, size = pcall(function() return character:GetBoundingBox() end)
+    local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+    if ok and size.X <= 30 and size.Y <= 30 and size.Z <= 30 then
+        for _, x in ipairs({-1, 1}) do
+            for _, y in ipairs({-1, 1}) do
+                for _, z in ipairs({-1, 1}) do
+                    local point = cf:PointToWorldSpace(Vector3.new(size.X*x/2, size.Y*y/2, size.Z*z/2))
+                    local screen = Camera:WorldToViewportPoint(point)
+                    if screen.Z <= 0.1 then ok = false break end
+                    minX, maxX = math.min(minX, screen.X), math.max(maxX, screen.X)
+                    minY, maxY = math.min(minY, screen.Y), math.max(maxY, screen.Y)
+                end
+                if not ok then break end
+            end
+            if not ok then break end
+        end
+    else
+        ok = false
+    end
+    if not ok then
+        local focal = Camera.ViewportSize.Y / (2 * math.tan(math.rad(Camera.FieldOfView) / 2))
+        local width, height = 4 * focal / rootPos.Z, 6 * focal / rootPos.Z
+        minX, maxX = rootPos.X - width / 2, rootPos.X + width / 2
+        minY, maxY = rootPos.Y - height / 2, rootPos.Y + height / 2
+    end
+    -- Prevent extreme near-plane projections from filling the entire display.
+    local viewport = Camera.ViewportSize
+    minX, maxX = math.clamp(minX, -viewport.X, viewport.X * 2), math.clamp(maxX, -viewport.X, viewport.X * 2)
+    minY, maxY = math.clamp(minY, -viewport.Y, viewport.Y * 2), math.clamp(maxY, -viewport.Y, viewport.Y * 2)
+    if maxX - minX < 2 or maxY - minY < 2 then return nil end
+    return Vector2.new(minX, minY), Vector2.new(maxX - minX, maxY - minY)
+end
+
+local function DrawLine(object, name, from, to, color, thickness, z)
+    local line = GetDrawing(object, name, "Line")
+    line.From, line.To, line.Color = from, to, color
+    line.Thickness, line.ZIndex, line.Visible = thickness, z, true
+end
 
 local function UpdateESP()
-    if not ESPEnabled and not TracersEnabled and not ChamsEnabled then
-        for _, box in pairs(ESPBoxes) do box.Visible = false end
-        for _, name in pairs(ESPNames) do name.Visible = false end
-        for _, health in pairs(ESPHealth) do health.Visible = false end
-        for _, dist in pairs(ESPDistances) do dist.Visible = false end
-        for _, bar in pairs(ESPHealthBars) do bar.Visible = false end
-        for _, glow in pairs(ESPGlow) do glow.Visible = false end
-        for _, tracer in pairs(Tracers) do tracer.Visible = false end
-        for _, cham in pairs(Chams) do cham.Enabled = false end
+    if not Camera then
+        for _, object in pairs(ESPObjects) do
+            for _, drawing in pairs(object.drawings) do drawing.Visible = false end
+            if object.cham then object.cham.Enabled = false end
+            if object.hitbox then object.hitbox.Visible = false end
+        end
         return
     end
-
-    for _, player in pairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer
-            and player.Character
-            and player.Character:FindFirstChild("HumanoidRootPart")
-            and player.Character:FindFirstChild("Humanoid")
-            and player.Character.Humanoid.Health > 0
-            and IsEnemy(player) then
-
-            local root = player.Character.HumanoidRootPart
-            local humanoid = player.Character.Humanoid
-            local pos, onScreen = Camera:WorldToViewportPoint(root.Position)
-
-            if onScreen then
-                local size = Vector2.new(2000 / pos.Z, 3000 / pos.Z)
-                local boxPos = Vector2.new(pos.X - size.X / 2, pos.Y - size.Y / 2)
-
-                -- Glow-Effekt
-                if ESPEnabled and BoxESPEnabled then
-                    local glow = ESPGlow[player]
-                    if not glow then
-                        glow = Drawing.new("Square")
-                        glow.Visible = false
-                        glow.Color = ESPColor
-                        glow.Thickness = 4
-                        glow.Filled = false
-                        glow.Transparency = 0.6
-                        ESPGlow[player] = glow
-                    end
-                    glow.Size = size + Vector2.new(8, 8)
-                    glow.Position = boxPos - Vector2.new(4, 4)
-                    glow.Color = ESPColor
-                    glow.Visible = true
-                end
-
-                -- Box (dünner Neon-Rahmen)
-                if ESPEnabled and BoxESPEnabled then
-                    local box = ESPBoxes[player]
-                    if not box then
-                        box = Drawing.new("Square")
-                        box.Visible = false
-                        box.Color = ESPColor
-                        box.Thickness = 1.5
-                        box.Filled = false
-                        box.Transparency = 1
-                        ESPBoxes[player] = box
-                    end
-                    box.Size = size
-                    box.Position = boxPos
-                    box.Color = ESPColor
-                    box.Visible = true
-                end
-
-                -- Healthbar
-                if ESPEnabled and HealthESPEnabled then
-                    local bar = ESPHealthBars[player]
-                    if not bar then
-                        bar = Drawing.new("Square")
-                        bar.Visible = false
-                        bar.Thickness = 0
-                        bar.Filled = true
-                        bar.Transparency = 0.85
-                        ESPHealthBars[player] = bar
-                    end
-                    local hp = humanoid.Health / humanoid.MaxHealth
-                    bar.Size = Vector2.new(size.X * hp, 3)
-                    bar.Position = Vector2.new(boxPos.X, boxPos.Y + size.Y + 2)
-                    bar.Color = Color3.new(1 - hp, hp, 0)
-                    bar.Visible = true
-                end
-
-                -- Name
-                if ESPEnabled and NameESPEnabled then
-                    local name = ESPNames[player]
-                    if not name then
-                        name = Drawing.new("Text")
-                        name.Visible = false
-                        name.Color = Color3.new(1, 1, 1)
-                        name.Size = 14
-                        name.Center = true
-                        name.Outline = true
-                        name.OutlineColor = Color3.new(0, 0, 0)
-                        name.Text = player.Name
-                        ESPNames[player] = name
-                    end
-                    name.Position = Vector2.new(pos.X, boxPos.Y - 16)
-                    name.Text = player.Name
-                    name.Visible = true
-                end
-
-                -- Distanz
-                if ESPEnabled then
-                    local dist = ESPDistances[player]
-                    if not dist then
-                        dist = Drawing.new("Text")
-                        dist.Visible = false
-                        dist.Color = Color3.new(1, 1, 1)
-                        dist.Size = 11
-                        dist.Center = true
-                        dist.Outline = true
-                        dist.OutlineColor = Color3.new(0, 0, 0)
-                        ESPDistances[player] = dist
-                    end
-                    local distance = math.floor((root.Position - Camera.CFrame.Position).Magnitude)
-                    dist.Text = distance .. "m"
-                    dist.Position = Vector2.new(pos.X, boxPos.Y + size.Y + 18)
-                    dist.Visible = true
-                end
-
-                -- Tracers
-                if TracersEnabled then
-                    local tracer = Tracers[player]
-                    if not tracer then
-                        tracer = Drawing.new("Line")
-                        tracer.Visible = false
-                        tracer.Color = ESPColor
-                        tracer.Thickness = 1.5
-                        Tracers[player] = tracer
-                    end
-                    tracer.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
-                    tracer.To = Vector2.new(pos.X, pos.Y)
-                    tracer.Color = ESPColor
-                    tracer.Visible = true
-                end
-
-                -- Chams
-                if ChamsEnabled then
-                    local cham = Chams[player]
-                    if not cham then
-                        cham = Instance.new("Highlight")
-                        cham.Name = "ESPChams"
-                        cham.FillColor = ESPColor
-                        cham.FillTransparency = 0.4
-                        cham.OutlineColor = Color3.new(1, 1, 1)
-                        cham.OutlineTransparency = 0.2
-                        cham.Parent = player.Character
-                        Chams[player] = cham
-                    end
-                    cham.Enabled = true
-                    cham.FillColor = ESPColor
-                end
-            else
-                if ESPBoxes[player] then ESPBoxes[player].Visible = false end
-                if ESPNames[player] then ESPNames[player].Visible = false end
-                if ESPHealth[player] then ESPHealth[player].Visible = false end
-                if ESPDistances[player] then ESPDistances[player].Visible = false end
-                if ESPHealthBars[player] then ESPHealthBars[player].Visible = false end
-                if ESPGlow[player] then ESPGlow[player].Visible = false end
-                if Tracers[player] then Tracers[player].Visible = false end
-                if Chams[player] then Chams[player].Enabled = false end
+    for _, player in ipairs(Players:GetPlayers()) do
+        local object = ESPObjects[player]
+        if object then
+            for _, drawing in pairs(object.drawings) do drawing.Visible = false end
+            if object.cham then
+                if object.cham.Parent ~= player.Character then object.cham:Destroy() object.cham = nil
+                else object.cham.Enabled = false end
             end
-        else
-            if ESPBoxes[player] then ESPBoxes[player].Visible = false end
-            if ESPNames[player] then ESPNames[player].Visible = false end
-            if ESPHealth[player] then ESPHealth[player].Visible = false end
-            if ESPDistances[player] then ESPDistances[player].Visible = false end
-            if ESPHealthBars[player] then ESPHealthBars[player].Visible = false end
-            if ESPGlow[player] then ESPGlow[player].Visible = false end
-            if Tracers[player] then Tracers[player].Visible = false end
-            if Chams[player] then
-                Chams[player]:Destroy()
-                Chams[player] = nil
+            if object.hitbox then object.hitbox.Visible = false end
+        end
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if player ~= LocalPlayer and root and root:IsA("BasePart") and hum and hum.Health > 0
+            and IsEnemy(player) and (ESPEnabled or TracersEnabled or ChamsEnabled or hitboxVisible) then
+            local distance = (root.Position - Camera.CFrame.Position).Magnitude
+            local origin, size
+            if espMaxDistance == 0 or distance <= espMaxDistance then origin, size = GetScreenBounds(char, root) end
+            if origin then
+                if not object then object = {drawings = {}} ESPObjects[player] = object end
+                local color = espTeamColor and player.TeamColor.Color or ESPColor
+                if espHighlightTarget and currentTarget == player then color = Color3.fromRGB(255, 184, 78) end
+                local left, top, right, bottom = origin.X, origin.Y, origin.X + size.X, origin.Y + size.Y
+                local mid = (left + right) / 2
+                if ESPEnabled and BoxESPEnabled then
+                    if espBoxStyle == "Full" then
+                        local shadow = GetDrawing(object, "boxShadow", "Square")
+                        shadow.Position, shadow.Size, shadow.Color = origin, size, Color3.new(0, 0, 0)
+                        shadow.Thickness, shadow.ZIndex, shadow.Visible = boxThickness + 2, 1, true
+                        local box = GetDrawing(object, "box", "Square")
+                        box.Position, box.Size, box.Color = origin, size, color
+                        box.Thickness, box.ZIndex, box.Visible = boxThickness, 2, true
+                    else
+                        local w, h = math.min(size.X * 0.25, 18), math.min(size.Y * 0.20, 24)
+                        local segments = {
+                            {left,top,left+w,top}, {left,top,left,top+h},
+                            {right,top,right-w,top}, {right,top,right,top+h},
+                            {left,bottom,left+w,bottom}, {left,bottom,left,bottom-h},
+                            {right,bottom,right-w,bottom}, {right,bottom,right,bottom-h},
+                        }
+                        for i, segment in ipairs(segments) do
+                            local a, b = Vector2.new(segment[1], segment[2]), Vector2.new(segment[3], segment[4])
+                            DrawLine(object, "shadow" .. i, a, b, Color3.new(0, 0, 0), boxThickness + 2, 1)
+                            DrawLine(object, "corner" .. i, a, b, color, boxThickness, 2)
+                        end
+                    end
+                end
+                if ESPEnabled and HealthESPEnabled then
+                    local hp = hum.MaxHealth > 0 and math.clamp(hum.Health / hum.MaxHealth, 0, 1) or 0
+                    local background = GetDrawing(object, "healthBackground", "Square")
+                    background.Filled, background.Color, background.Transparency = true, Color3.fromRGB(8, 12, 20), 0.85
+                    background.Position, background.Size, background.ZIndex, background.Visible = Vector2.new(left - 8, top - 1), Vector2.new(5, size.Y + 2), 2, true
+                    local bar = GetDrawing(object, "healthBar", "Square")
+                    bar.Filled, bar.Color = true, Color3.fromRGB(255, 78, 89):Lerp(Color3.fromRGB(73, 244, 183), hp)
+                    bar.Position, bar.Size, bar.ZIndex, bar.Visible = Vector2.new(left - 7, bottom - size.Y * hp), Vector2.new(3, size.Y * hp), 3, hp > 0
+                    if espHealthText then
+                        local label = GetDrawing(object, "healthText", "Text")
+                        label.Center, label.Color = false, bar.Color
+                        label.Position, label.Text, label.ZIndex, label.Visible = Vector2.new(right + 5, top), string.format("%d%%", math.floor(hp * 100 + 0.5)), 3, true
+                    end
+                end
+                if ESPEnabled and NameESPEnabled then
+                    local name = GetDrawing(object, "name", "Text")
+                    name.Color, name.Size = color, 13
+                    name.Text = displayNames and player.DisplayName or player.Name
+                    name.Position, name.ZIndex, name.Visible = Vector2.new(mid, top - 18), 3, true
+                end
+                if ESPEnabled and showDistance then
+                    local label = GetDrawing(object, "distance", "Text")
+                    label.Color, label.Size = Color3.fromRGB(203, 220, 233), 12
+                    label.Text = string.format("%d STUDS", math.floor(distance + 0.5))
+                    label.Position, label.ZIndex, label.Visible = Vector2.new(mid, bottom + 5), 3, true
+                end
+                if TracersEnabled then
+                    local startY = tracerOrigin == "Top" and 0 or (tracerOrigin == "Center" and Camera.ViewportSize.Y / 2 or Camera.ViewportSize.Y)
+                    local a, b = Vector2.new(Camera.ViewportSize.X / 2, startY), Vector2.new(mid, bottom)
+                    DrawLine(object, "tracerShadow", a, b, Color3.new(0, 0, 0), 3, 1)
+                    DrawLine(object, "tracer", a, b, color, 1, 2)
+                end
+                if ChamsEnabled then
+                    if not object.cham then
+                        object.cham = Instance.new("Highlight")
+                        object.cham.Name = "AZ_Outline"
+                        object.cham.FillTransparency, object.cham.OutlineTransparency = 0.7, 0.1
+                        object.cham.Parent = char
+                    end
+                    object.cham.FillColor, object.cham.OutlineColor, object.cham.Enabled = color, color, true
+                end
+                if hitboxVisible then
+                    if not object.hitbox then
+                        object.hitbox = Instance.new("BoxHandleAdornment")
+                        object.hitbox.Name = "AZHitboxPreview"
+                        object.hitbox.AlwaysOnTop, object.hitbox.ZIndex, object.hitbox.Transparency = true, 1, 0.75
+                        object.hitbox.Parent = workspace
+                    end
+                    object.hitbox.Adornee, object.hitbox.Size = root, root.Size * hitboxScale
+                    object.hitbox.Color3, object.hitbox.Visible = color, true
+                end
             end
         end
     end
 end
-
-RunService.RenderStepped:Connect(UpdateESP)
+Connect(RunService.RenderStepped, UpdateESP)
 
 -- =============================================
 -- PLAYER REMOVING
 -- =============================================
 
-Players.PlayerRemoving:Connect(function(player)
-    if ESPBoxes[player] then ESPBoxes[player]:Remove() end
-    if ESPNames[player] then ESPNames[player]:Remove() end
-    if ESPHealth[player] then ESPHealth[player]:Remove() end
-    if ESPDistances[player] then ESPDistances[player]:Remove() end
-    if ESPHealthBars[player] then ESPHealthBars[player]:Remove() end
-    if ESPGlow[player] then ESPGlow[player]:Remove() end
-    if Tracers[player] then Tracers[player]:Remove() end
-    if Chams[player] then Chams[player]:Destroy() end
-    ESPBoxes[player] = nil
-    ESPNames[player] = nil
-    ESPHealth[player] = nil
-    ESPDistances[player] = nil
-    ESPHealthBars[player] = nil
-    ESPGlow[player] = nil
-    Tracers[player] = nil
-    Chams[player] = nil
+Connect(Players.PlayerRemoving, function(player)
+    RemoveESPPlayer(player)
     for i = #_G.TeamList, 1, -1 do
         if _G.TeamList[i] == player then
             table.remove(_G.TeamList, i)
@@ -1039,8 +1153,7 @@ Players.PlayerRemoving:Connect(function(player)
             table.remove(excludedTargets, i)
         end
     end
-    RefreshWhitelistDropdown()
-    legitOffsets[player] = nil
+    RefreshWhitelistDropdown(player)
 end)
 
 -- =============================================
@@ -1056,7 +1169,7 @@ AimLeft:AddToggle("InstantAimlock", {
     Default = false,
     Callback = function(v)
         InstantAimlock = v
-        if v then LegitAimlock = false end
+        if v and Toggles.LegitAimlock then Toggles.LegitAimlock:SetValue(false) end
     end
 })
 
@@ -1065,14 +1178,8 @@ AimLeft:AddToggle("LegitAimlock", {
     Default = false,
     Callback = function(v)
         LegitAimlock = v
-        if v then InstantAimlock = false end
+        if v and Toggles.InstantAimlock then Toggles.InstantAimlock:SetValue(false) end
     end
-})
-
-AimLeft:AddToggle("NearLock", {
-    Text = "Near Lock",
-    Default = false,
-    Callback = function(v) NearLock = v end
 })
 
 AimLeft:AddSlider("LockDistance", {
@@ -1104,15 +1211,19 @@ AimLeft:AddSlider("AimSpeed", {
 
 AimLeft:AddDropdown("TargetPart", {
     Text = "Target Part",
-    Values = { "Head", "HumanoidRootPart" },
+    Values = { "Head", "HumanoidRootPart", "Torso", "Closest" },
     Default = 1,
     Callback = function(v) TargetPart = v end
 })
 
 AimLeft:AddLabel("Aimlock Key"):AddKeyPicker("AimKeyPicker", {
     Default = "E",
+    Mode = "Press",
     Text = "Aimlock Key",
-    Callback = function(Key) AimKey = Key end
+    ChangedCallback = function(Key)
+        AimKey = typeof(Key) == "EnumItem" and Key or Enum.KeyCode[Key] or Enum.KeyCode.E
+        aimHeld = false
+    end
 })
 
 AimLeft:AddDivider()
@@ -1123,6 +1234,8 @@ AimLeft:AddToggle("FOVVisible", {
     Callback = function(v) FOVVisible = v end
 })
 
+AimLeft:AddToggle("FOVAccents", {Text = "HUD tick marks", Default = true, Callback = function(v) fovAccents = v end})
+
 AimLeft:AddToggle("FOVFilled", {
     Text = "Filled FOV",
     Default = false,
@@ -1130,8 +1243,17 @@ AimLeft:AddToggle("FOVFilled", {
 })
 
 AimLeft:AddLabel("FOV Circle Color"):AddColorPicker("FOVColorPicker", {
-    Default = Color3.fromRGB(255, 255, 255),
+    Default = Color3.fromRGB(62, 220, 255),
     Callback = function(v) AimbotFOVColor = v end
+})
+
+AimRight:AddToggle("HoldToAim", {
+    Text = "Hold aim key (requires an aim mode)", Default = false,
+    Callback = function(v) HoldToAim = v aimHeld = false end
+})
+AimRight:AddSlider("Prediction", {
+    Text = "Movement prediction (seconds)", Default = 0, Min = 0, Max = 0.5, Rounding = 2,
+    Callback = function(v) Prediction = v end
 })
 
 AimRight:AddToggle("TeamCheck", {
@@ -1161,16 +1283,30 @@ AimRight:AddSlider("TriggerDelay", {
     Callback = function(v) TriggerBotDelay = v end
 })
 
+
+AimRight:AddDropdown("TargetPriority", { Text = "Target priority", Values = {"Screen", "Nearest", "Lowest health"}, Default = 1, Callback = function(v) priority = v end })
+AimRight:AddToggle("StickyTarget", { Text = "Keep current target", Default = true, Callback = function(v) stickyTarget = v end })
+AimRight:AddToggle("IgnoreForceFields", { Text = "Ignore force fields", Default = false, Callback = function(v) ignoreForceFields = v end })
+AimRight:AddToggle("IgnoreAirborne", { Text = "Ignore airborne targets", Default = false, Callback = function(v) ignoreAirborne = v end })
+AimRight:AddSlider("MinHealth", { Text = "Minimum target health %", Default = 0, Min = 0, Max = 100, Rounding = 0, Callback = function(v) minHealthPercent = v end })
+AimRight:AddSlider("AimOffsetY", { Text = "Vertical aim offset (studs)", Default = 0, Min = -3, Max = 3, Rounding = 1, Callback = function(v) aimYOffset = v end })
+AimRight:AddSlider("AimDeadzone", { Text = "Aim deadzone (pixels)", Default = 0, Min = 0, Max = 50, Rounding = 0, Callback = function(v) aimDeadzone = v end })
+AimRight:AddToggle("TargetMarker", { Text = "Show target marker", Default = true, Callback = function(v) showTargetMarker = v end })
+AimRight:AddToggle("TargetInfo", { Text = "Show current target name", Default = false, Callback = function(v) showTargetInfo = v end })
+AimRight:AddToggle("TriggerRequiresAim", { Text = "Trigger only while aiming", Default = false, Callback = function(v) triggerRequiresAim = v end })
+AimRight:AddSlider("TriggerRange", { Text = "Trigger range (0 = aim range)", Default = 0, Min = 0, Max = 5000, Rounding = 0, Callback = function(v) triggerRange = v end })
+
 -- ===== ESP TAB =====
-local ESPLeft = Tabs.ESP:AddLeftGroupbox("ESP Settings")
-local ESPRight = Tabs.ESP:AddRightGroupbox("ESP Options")
+local ESPLeft = Tabs.ESP:AddLeftGroupbox("HUD elements")
+local ESPRight = Tabs.ESP:AddRightGroupbox("HUD styling")
+local ESPAdvanced = Tabs.ESP:AddRightGroupbox("Range & extras")
+ESPLeft:AddLabel({Text = "HUD controls boxes, names, health and distance. Tracers, highlights and preview are independent.", DoesWrap = true})
 
 ESPLeft:AddToggle("ESPEnable", {
-    Text = "Enable ESP",
+    Text = "Enable HUD",
     Default = false,
     Callback = function(v)
         ESPEnabled = v
-        if not v then CleanupESP() end
     end
 })
 
@@ -1187,7 +1323,7 @@ ESPLeft:AddToggle("ESPName", {
 })
 
 ESPLeft:AddToggle("ESPHealth", {
-    Text = "Health ESP",
+    Text = "Vertical health bar",
     Default = false,
     Callback = function(v) HealthESPEnabled = v end
 })
@@ -1199,206 +1335,66 @@ ESPLeft:AddToggle("ESPTracers", {
 })
 
 ESPLeft:AddToggle("ESPChams", {
-    Text = "Chams",
-    Default = false,
-    Callback = function(v)
-        ChamsEnabled = v
-        if not v then
-            for _, cham in pairs(Chams) do cham:Destroy() end
-            Chams = {}
-        end
-    end
+    Text = "Character highlight", Default = false,
+    Callback = function(v) ChamsEnabled = v end
 })
 
 ESPRight:AddLabel("ESP Color"):AddColorPicker("ESPColorPicker", {
-    Default = Color3.fromRGB(255, 0, 0),
+    Default = Color3.fromRGB(62, 220, 255),
     Callback = function(v) ESPColor = v end
 })
 
--- ===== TEAM TAB (NUR CIRCLE) =====
-local TeamLeft = Tabs.Team:AddLeftGroupbox("Team Settings")
-local TeamRight = Tabs.Team:AddRightGroupbox("Team Management")
 
-TeamLeft:AddToggle("TeamCircle", {
-    Text = "Show Circle",
-    Default = true,
-    Callback = function(v)
-        _G.ShowCircle = v
-        if FootCircle then
-            FootCircle.Transparency = v and 0.35 or 1
-        end
-    end
-})
+ESPRight:AddDropdown("ESPBoxStyle", { Text = "Frame style", Values = {"Corners", "Full"}, Default = 1, Callback = function(v) espBoxStyle = v end })
+ESPRight:AddToggle("ESPHighlightTarget", { Text = "Highlight active target", Default = true, Callback = function(v) espHighlightTarget = v end })
+ESPRight:AddToggle("ESPDistance", { Text = "Show distance", Default = true, Callback = function(v) showDistance = v end })
+ESPRight:AddToggle("ESPDisplayName", { Text = "Use display names", Default = false, Callback = function(v) displayNames = v end })
+ESPRight:AddToggle("ESPHealthText", { Text = "Health percentage (requires health bar)", Default = false, Callback = function(v) espHealthText = v end })
+ESPRight:AddToggle("ESPTeamColor", { Text = "Use team colors", Default = false, Callback = function(v) espTeamColor = v end })
+ESPAdvanced:AddSlider("ESPRange", { Text = "ESP range (0 = unlimited)", Default = 0, Min = 0, Max = 5000, Rounding = 0, Callback = function(v) espMaxDistance = v end })
+ESPRight:AddSlider("ESPBoxThickness", { Text = "Box thickness", Default = 1.5, Min = 1, Max = 5, Rounding = 1, Callback = function(v) boxThickness = v end })
+ESPAdvanced:AddDropdown("TracerOrigin", { Text = "Tracer origin", Values = {"Bottom", "Center", "Top"}, Default = 1, Callback = function(v) tracerOrigin = v end })
+ESPAdvanced:AddToggle("HitboxPreview", { Text = "Hitbox preview (visual only)", Default = false, Callback = function(v) hitboxVisible = v end })
+ESPAdvanced:AddSlider("HitboxPreviewScale", { Text = "Hitbox preview scale", Default = 1, Min = 1, Max = 5, Rounding = 1, Callback = function(v) hitboxScale = v end })
 
-TeamLeft:AddSlider("CircleRadius", {
-    Text = "Circle Radius",
-    Default = 8,
-    Min = 2,
-    Max = 30,
-    Rounding = 0,
-    Callback = function(v)
-        CircleRadius = v
-        UpdateFootCircle()
-        UpdateAllRings()
-    end
-})
-
-TeamLeft:AddButton({
-    Text = "Add to Team (Circle)",
-    Func = function()
-        AddPlayersInCircleToTeam()
-    end
-})
-
-TeamLeft:AddDivider()
-
-TeamLeft:AddToggle("TeamCheckEnabled", {
-    Text = "Team Check",
-    Default = false,
-    Callback = function(v)
-        _G.TeamCheckEnabled = v
-        if not v then _G.TeamList = {} end
-        UpdateAllRings()
-    end
-})
-
-TeamLeft:AddToggle("ShowTeamRings", {
-    Text = "Show Team Rings",
-    Default = true,
-    Callback = function(v)
-        UpdateAllRings()
-    end
-})
-
-TeamLeft:AddSlider("TeamRingRadius", {
-    Text = "Team Ring Radius",
-    Default = 3,
-    Min = 1,
-    Max = 8,
-    Rounding = 0,
-    Callback = function(v)
-        _G.TeamRadius = v
-        UpdateAllRings()
-    end
-})
-
--- Whitelist Dropdown
-TeamLeft:AddDivider()
-TeamLeft:AddLabel("Whitelist (multi-select)")
-
-local whitelistOptions = GetWhitelistOptions()
-WhitelistDropdown = TeamLeft:AddDropdown("WhitelistDropdown", {
-    Text = "Select Players",
-    Values = whitelistOptions,
-    Default = {},
-    Multi = true,
-    Searchable = true,
-    Callback = function(Value)
-        local newSelection = {}
-        for key, _ in pairs(Value) do
-            newSelection[key] = true
-        end
-
-        for i = #_G.TeamList, 1, -1 do
-            local player = _G.TeamList[i]
-            if player ~= LocalPlayer then
-                local key = player.Name .. "/" .. (player.DisplayName or player.Name)
-                if not newSelection[key] then
-                    table.remove(_G.TeamList, i)
-                end
+-- ===== TEAM / ROSTER =====
+local Roster = Tabs.Team:AddLeftGroupbox("Protected roster")
+local Nearby = Tabs.Team:AddRightGroupbox("Nearby selection")
+local Markers = Tabs.Team:AddRightGroupbox("Roster markers")
+Roster:AddLabel({Text = "Protected players are excluded from aim, trigger and ESP even when the Roblox team check is off.", DoesWrap = true})
+teamStatusLabel = Roster:AddLabel("Protected players: 0  |  Selection is session-only")
+WhitelistDropdown = Roster:AddDropdown("WhitelistDropdown", {
+    Text = "Protected players", Values = GetWhitelistOptions(), Default = {}, Multi = true, Searchable = true,
+    Callback = function(value)
+        if syncingWhitelist then return end
+        local selected = {}
+        for key, active in pairs(value or {}) do
+            if active then
+                local username = key:match("^(.-)/")
+                local player = username and Players:FindFirstChild(username)
+                if player and player ~= LocalPlayer then table.insert(selected, player) end
             end
         end
-
-        for key, _ in pairs(newSelection) do
-            local username = key:match("^(.-)/")
-            if username then
-                local player = Players:FindFirstChild(username)
-                if player and player ~= LocalPlayer then
-                    local already = false
-                    for _, tp in ipairs(_G.TeamList) do
-                        if tp == player then already = true break end
-                    end
-                    if not already then
-                        table.insert(_G.TeamList, player)
-                    end
-                end
-            end
-        end
-
+        _G.TeamList = selected
         UpdateAllRings()
+        UpdateTeamStatus()
     end
 })
+Roster:AddButton({Text = "Clear protected roster", Func = function()
+    _G.TeamList = {}
+    UpdateAllRings()
+    RefreshWhitelistDropdown()
+end})
+RefreshWhitelistDropdown()
 
-TeamLeft:AddButton({
-    Text = "Refresh Whitelist",
-    Func = function()
-        RefreshWhitelistDropdown()
-        local selection = {}
-        for _, player in ipairs(_G.TeamList) do
-            if player ~= LocalPlayer then
-                local key = player.Name .. "/" .. (player.DisplayName or player.Name)
-                selection[key] = true
-            end
-        end
-        if WhitelistDropdown then
-            WhitelistDropdown:SetValue(selection)
-        end
-        Library:Notify({
-            Title = "Whitelist",
-            Description = "List updated.",
-            Time = 2
-        })
-    end
-})
+Nearby:AddLabel({Text = "Add everyone within the ground radius. Height is not considered.", DoesWrap = true})
+Nearby:AddToggle("TeamCircle", {Text = "Show selection radius", Default = false, Callback = function(v) _G.ShowCircle = v end})
+Nearby:AddSlider("CircleRadius", {Text = "Selection radius (studs)", Default = 8, Min = 2, Max = 30, Rounding = 0, Callback = function(v) CircleRadius = v end})
+Nearby:AddButton({Text = "Protect players in radius", Func = AddPlayersInCircleToTeam})
 
-TeamRight:AddLabel("Team Ring Color"):AddColorPicker("TeamRingColorPicker", {
-    Default = Color3.fromRGB(0, 255, 0),
-    Callback = function(v)
-        _G.TeamColor = v
-        UpdateAllRings()
-    end
-})
-
-TeamRight:AddButton({
-    Text = "Reset Team",
-    Func = function()
-        _G.TeamList = {}
-        UpdateAllRings()
-        if WhitelistDropdown then
-            WhitelistDropdown:SetValue({})
-        end
-        Library:Notify({
-            Title = "Team",
-            Description = "Team has been reset.",
-            Time = 3
-        })
-    end
-})
-
-TeamRight:AddButton({
-    Text = "Show Team",
-    Func = function()
-        if #_G.TeamList == 0 then
-            Library:Notify({
-                Title = "Team",
-                Description = "No team members.",
-                Time = 3
-            })
-            return
-        end
-        local TeamText = "Team:\n"
-        for _, Player in ipairs(_G.TeamList) do
-            if typeof(Player) == "Instance" and Player:IsA("Player") then
-                TeamText = TeamText .. Player.Name .. "\n"
-            end
-        end
-        Library:Notify({
-            Title = "Team",
-            Description = TeamText,
-            Time = 5
-        })
-    end
-})
+Markers:AddToggle("ShowTeamRings", {Text = "Show protected-player rings", Default = false, Callback = function(v) ShowTeamRings = v UpdateAllRings() end})
+Markers:AddSlider("TeamRingRadius", {Text = "Marker radius (studs)", Default = 3, Min = 1, Max = 8, Rounding = 0, Callback = function(v) _G.TeamRadius = v end})
+Markers:AddLabel("Marker color"):AddColorPicker("TeamRingColorPicker", {Default = Color3.fromRGB(62, 220, 255), Callback = function(v) _G.TeamColor = v end})
 
 -- ===== MISC TAB =====
 local MiscLeft = Tabs.Misc:AddLeftGroupbox("Misc Settings")
@@ -1438,7 +1434,7 @@ MiscRight:AddDropdown("SkyPreset", {
     Text = "Sky Presets",
     Values = { "Default", "Moonlight", "Orange", "Aurora", "Space", "Universe", "Aesthetic", "Pink" },
     Default = 1,
-    Callback = function(v) SetSky(v) end
+    Callback = function(v) if v == "Default" then ResetSky() else SetSky(v) end end
 })
 
 MiscRight:AddButton({
@@ -1454,15 +1450,91 @@ MiscRight:AddButton({
 })
 
 MiscRight:AddButton({
-    Text = "Rejoin / Server Hop",
+    Text = "Rejoin",
     Func = function()
         game:GetService("TeleportService"):Teleport(game.PlaceId)
     end
 })
 
--- ===== UI SETTINGS TAB =====
-local UISettingsLeft = Tabs.UISettings:AddLeftGroupbox("UI Theme")
-local UISettingsRight = Tabs.UISettings:AddRightGroupbox("Configs")
+
+-- Reversible client-only performance changes. Never change part sizes, collision or server hitboxes.
+local boostOriginal = {}
+local function ApplyBoost(instance)
+    local property
+    if instance:IsA("ParticleEmitter") or instance:IsA("Trail") or instance:IsA("Beam") or instance:IsA("Smoke") or instance:IsA("Fire") or instance:IsA("Sparkles") or instance:IsA("PostEffect") then
+        property = "Enabled"
+    end
+    if property and boostOriginal[instance] == nil then
+        local ok, value = pcall(function() return instance[property] end)
+        if ok then
+            boostOriginal[instance] = {property = property, value = value}
+            pcall(function() instance[property] = false end)
+        end
+    end
+end
+local function SetBoost(enabled)
+    fpsBoost = enabled
+    if enabled then
+        for _, item in ipairs(workspace:GetDescendants()) do ApplyBoost(item) end
+        for _, item in ipairs(Lighting:GetDescendants()) do ApplyBoost(item) end
+    else
+        for item, saved in pairs(boostOriginal) do
+            pcall(function() if item.Parent then item[saved.property] = saved.value end end)
+        end
+        boostOriginal = {}
+    end
+end
+Connect(workspace.DescendantAdded, function(item) if fpsBoost then ApplyBoost(item) end end)
+Connect(Lighting.DescendantAdded, function(item) if fpsBoost then ApplyBoost(item) end end)
+local lightingOriginal
+local function SetFullbright(enabled)
+    fullbright = enabled
+    if enabled and not lightingOriginal then
+        lightingOriginal = {Brightness = Lighting.Brightness, Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, GlobalShadows = Lighting.GlobalShadows}
+        Lighting.Brightness = 2
+        Lighting.Ambient = Color3.new(1, 1, 1)
+        Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+        Lighting.GlobalShadows = false
+    elseif not enabled and lightingOriginal then
+        for prop, value in pairs(lightingOriginal) do Lighting[prop] = value end
+        lightingOriginal = nil
+    end
+end
+local fovCamera, originalCameraFOV
+local function RestoreCameraFOV()
+    if fovCamera and originalCameraFOV then pcall(function() fovCamera.FieldOfView = originalCameraFOV end) end
+    fovCamera, originalCameraFOV = nil, nil
+end
+Connect(RunService.RenderStepped, function()
+    local camera = workspace.CurrentCamera
+    if fovCamera and (not customFOV or fovCamera ~= camera) then RestoreCameraFOV() end
+    if customFOV and camera then
+        if not fovCamera then fovCamera, originalCameraFOV = camera, camera.FieldOfView end
+        camera.FieldOfView = cameraFOV
+    end
+end)
+local PerfLeft = Tabs.Performance:AddLeftGroupbox("Performance & visibility")
+local PerfRight = Tabs.Performance:AddRightGroupbox("Camera & overlay")
+PerfLeft:AddToggle("FPSBoost", { Text = "FPS boost (effects off)", Default = false, Callback = SetBoost })
+PerfLeft:AddToggle("Fullbright", { Text = "Fullbright", Default = false, Callback = SetFullbright })
+PerfLeft:AddToggle("ShowFPS", { Text = "FPS counter", Default = false, Callback = function(v) showFPS = v end })
+PerfRight:AddToggle("Crosshair", { Text = "Crosshair", Default = false, Callback = function(v) crosshairVisible = v end })
+PerfRight:AddToggle("CustomCameraFOV", { Text = "Override camera FOV", Default = false, Callback = function(v) customFOV = v if not v then RestoreCameraFOV() end end })
+PerfRight:AddSlider("CameraFOV", { Text = "Camera FOV", Default = 70, Min = 30, Max = 120, Rounding = 0, Callback = function(v) cameraFOV = v end })
+
+-- ===== INTERFACE SETTINGS =====
+local Interface = Tabs.UISettings:AddLeftGroupbox("Interface")
+Interface:AddLabel({Text = "One menu key; theme and configurations are managed below.", DoesWrap = true})
+Library.ToggleKeybind = Interface:AddLabel("Menu key"):AddKeyPicker("MenuKey", {
+    Default = "Insert", Mode = "Press", Text = "Menu key"
+})
+Interface:AddDropdown("UIScale", {Text = "Interface scale", Values = {"75%", "100%", "125%", "150%"}, Default = 2,
+    Callback = function(value) if value then Library:SetDPIScale(tonumber(value:match("%d+")) or 100) end end})
+Interface:AddDropdown("NotificationSide", {Text = "Notifications", Values = {"Right", "Left"}, Default = 1,
+    Callback = function(value) Library:SetNotifySide(value) end})
+local brandLabel = Library:AddDraggableLabel("AZ  /  AIMBOT")
+brandLabel:SetVisible(false)
+Interface:AddToggle("BrandOverlay", {Text = "Show AZ overlay", Default = false, Callback = function(v) brandLabel:SetVisible(v) end})
 
 ThemeManager:SetLibrary(Library)
 ThemeManager:SetFolder("Aimbot")
@@ -1471,31 +1543,57 @@ ThemeManager:ApplyToTab(Tabs.UISettings)
 SaveManager:SetLibrary(Library)
 SaveManager:SetFolder("Aimbot/Configs")
 SaveManager:IgnoreThemeSettings()
-SaveManager:SetIgnoreIndexes({})
+SaveManager:SetIgnoreIndexes({"WhitelistDropdown"})
 SaveManager:BuildConfigSection(Tabs.UISettings)
 
+local unloaded = false
+local unloadThis
+local function Cleanup()
+    if unloaded then return end
+    unloaded = true
+    bootCleanupDone = true
+    shuttingDown = true
+    for _, connection in ipairs(connections) do connection:Disconnect() end
+    ReleaseTrigger()
+    CleanupESP()
+    SetBoost(false)
+    SetFullbright(false)
+    RestoreCameraFOV()
+    targetText:Remove() fpsText:Remove() crossH:Remove() crossV:Remove()
+    Circle:Remove()
+    for _, line in ipairs(fovTicks) do line:Remove() end
+    FootCircle:Destroy()
+    targetCircle:Remove()
+    for _, ring in pairs(TeamRings) do ring:Destroy() end
+    RestoreMovement()
+    ResetSky()
+    for _, sky in ipairs(originalSkies) do sky:Destroy() end
+    if _G.AZAimbotUnload == unloadThis then _G.AZAimbotUnload = nil end
+end
+Library:OnUnload(Cleanup)
+unloadThis = function() Library:Unload() Cleanup() end
+_G.AZAimbotUnload = unloadThis
+Interface:AddButton({ Text = "Unload AZ AIMBOT", Func = function() Library:Unload() end })
+
+boot.Stage("Applying configuration", 0.85)
 SaveManager:LoadAutoloadConfig()
+boot.Stage("Systems ready", 1)
+task.wait(0.35)
+if boot.Cancelled() then error("AZ startup cancelled by a newer run") end
+boot.Close()
+Window:Toggle(true)
 
--- =============================================
--- CLEANUP TEAM RINGS
--- =============================================
+print("AZ AIMBOT ready | Menu: Insert (customizable) | Aim: E | Skip: Q / ButtonB")
 
-Players.PlayerRemoving:Connect(function(player)
-    if TeamRings[player] then
-        TeamRings[player]:Destroy()
-        TeamRings[player] = nil
+end -- StartAZ
+local ok, problem = xpcall(StartAZ, function(err) return tostring(err) end)
+if not ok then
+    if bootLibrary then pcall(function() bootLibrary:Unload() end) end
+    if not bootCleanupDone and bootEmergency then pcall(bootEmergency) end
+    if not boot.Cancelled() then
+        pcall(function() boot.Stage("Startup failed - see console", 1, true) end)
+        warn("AZ AIMBOT startup failed: " .. tostring(problem))
+        task.wait(3)
+        boot.Close()
     end
-end)
-
--- =============================================
--- STARTMELDUNG
--- =============================================
-
-print("=============================================")
-print("AIMBOT V4.0 - OBSIDIAN EDITION")
-print("By AZ•Studios")
-print("=============================================")
-print("Aimlock (Instant + Legit) | ESP | Team | Misc | UI Settings")
-print("Team Circle Only (Square removed)")
-print("Keys: E = Aimlock Toggle | Q = Target Skip | Circle (B) = Target Skip | Insert / K = UI Toggle")
-print("=============================================")
+end
