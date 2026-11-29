@@ -18,7 +18,7 @@ Prediction is a simple velocity lead in seconds; it does not model projectile ph
 
 ## Interface, visuals and team
 
-Startup displays an animated AZ overlay with real initialization stages. If loading the remote UI fails, it reports the error in the console and closes the overlay. The default Obsidian theme uses a dark/cyan HUD style; an existing saved theme can override it. The FOV includes optional HUD ticks and the active target has an optional screen-space reticle.
+Startup displays an animated, Itachi-inspired AZ overlay (procedurally drawn Sharingan eye, real initialization stages, no bundled artwork). If loading fails, the overlay shows a readable error message, reports it in the console and closes cleanly. The default Obsidian theme uses a dark/cyan HUD style; an existing saved theme can override it. The FOV includes optional HUD ticks and the active target has an optional screen-space reticle.
 
 Enable **ESP → HUD elements → Enable HUD** for boxes, names, vertical health bars and distance; each component has its own switch. The HUD offers outlined corner/full frames, character-bound projection, health percentage, target accent, distance, display names, team colors and range. Tracers, highlights and hitbox preview have independent switches. ESP uses studs for distance. The **hitbox preview** is a scaled, local visual of the target's root part, not a hitbox expander: it does not change collisions, weapon behavior or server-side hit detection.
 
