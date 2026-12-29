@@ -115,6 +115,8 @@ class BootOverlayTests(unittest.TestCase):
     def test_stage_updates_status_percent_and_fill(self):
         boot, registry, render_conns = self.rebuild()
         boot.Stage("Building interface", 0.58)
+        for _ in range(60):  # let the percentage sweep catch up to the stage target
+            render_conns[1].callback()
         labels = find_all(registry, "TextLabel")
         status = find_one(labels, lambda l: l.Text == "BUILDING INTERFACE")
         percent = find_one(labels, lambda l: l.Text == "58%")
@@ -124,6 +126,8 @@ class BootOverlayTests(unittest.TestCase):
                         lambda f: getattr(f, "Size", None) is not None and f.Size.kind == "fromScale" and abs(f.Size.X - 0.58) < 1e-9)
         self.assertIsNotNone(fill, "progress fill should tween to the stage progress")
         boot.Stage("Over limit", 7)
+        for _ in range(80):
+            render_conns[1].callback()
         self.assertIn("100%", [l.Text for l in find_all(registry, "TextLabel")])
         boot.Close()
 
@@ -170,7 +174,7 @@ class BootOverlayTests(unittest.TestCase):
         letters = [l for l in labels if l.Font == "Font.Garamond" and l.TextSize == 30]
         self.assertEqual(len(letters), 8, "AZ AIMBOT cascade should create one label per non-space letter")
         matrix = [l for l in labels if l.Font == "Font.Code"]
-        self.assertEqual(len(matrix), 26)
+        self.assertEqual(len(matrix), 26 * 7, "matrix rain should fill 26 columns of 7 glyphs")
         rotor = find_one(find_all(registry, "Frame"), lambda f: getattr(f, "Rotation", None) is not None)
         self.assertIsNotNone(rotor)
         boot.Close()

@@ -7,6 +7,7 @@ if _G.AZLoadingClose then pcall(_G.AZLoadingClose) end
 if _G.AZAimbotUnload then pcall(_G.AZAimbotUnload) end
 local bootLibrary, bootEmergency, bootCleanupDone
 local function CreateBootOverlay()
+    local createTime = os.clock()
     local gui, animation, closed, cancelled
     local setStage = function() end
     local close, cancelBoot
@@ -49,22 +50,33 @@ local function CreateBootOverlay()
         make("UICorner", {CornerRadius = UDim.new(0, 14)}, panel)
         local stroke = make("UIStroke", {Color = crimson, Transparency = 0.42, Thickness = 1}, panel)
         make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(31, 20, 21), Color3.fromRGB(12, 9, 11)), Rotation = 90}, panel)
+        -- engineering-style corner ticks
+        local tick = crimson
+        for _, corner in ipairs({{x = 10, y = 10, dx = 1, dy = 1}, {x = 500, y = 10, dx = -1, dy = 1}, {x = 10, y = 238, dx = 1, dy = -1}, {x = 500, y = 238, dx = -1, dy = -1}}) do
+            make("Frame", {Position = UDim2.fromOffset(corner.dx == 1 and corner.x or corner.x - 14, corner.y), Size = UDim2.fromOffset(14, 2), BorderSizePixel = 0, BackgroundColor3 = tick, BackgroundTransparency = 0.15}, panel)
+            make("Frame", {Position = UDim2.fromOffset(corner.dx == 1 and corner.x or corner.x - 2, corner.dy == 1 and corner.y or corner.y - 14), Size = UDim2.fromOffset(2, 14), BorderSizePixel = 0, BackgroundColor3 = tick, BackgroundTransparency = 0.15}, panel)
+        end
         local hairline = make("Frame", {Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 2), BorderSizePixel = 0, BackgroundColor3 = crimsonBright}, panel)
         make("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, crimsonDeep), ColorSequenceKeypoint.new(0.5, crimsonBright), ColorSequenceKeypoint.new(1, crimsonDeep)}), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1)})}, hairline)
         -- subtle vertical divider between the text column and the emblem
         local divider = make("Frame", {Position = UDim2.fromOffset(346, 24), Size = UDim2.fromOffset(1, 200), BorderSizePixel = 0, BackgroundColor3 = crimson}, panel)
         make("UIGradient", {Color = ColorSequence.new(crimson, crimson), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1)}), Rotation = 90}, divider)
 
-        -- faint red "hacker matrix" glyph rain behind everything (ASCII only, mono font)
-        local matrixGlyphs = {}
+        -- red "hacker matrix": falling columns of ASCII glyphs (mono font), behind the content
+        local matrixColumns = {}
         local matrixCharset = "ABCDEF0123456789#$%&*+=<>/\\|~^;:"
         local matrixChars = {}
         for i = 1, #matrixCharset do matrixChars[#matrixChars + 1] = matrixCharset:sub(i, i) end
-        for i = 1, 26 do
-            local dim = (i % 3 ~= 0) -- a third of the glyphs burn a little brighter
-            local x, y = math.random(0, 496), math.random(-240, 248)
-            local label = make("TextLabel", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(12, 15), BackgroundTransparency = 1, Font = Enum.Font.Code, Text = matrixChars[math.random(1, #matrixChars)], TextSize = math.random(11, 15), TextColor3 = dim and crimsonDim or crimsonBright, TextTransparency = dim and 0.88 or 0.78}, panel)
-            matrixGlyphs[#matrixGlyphs + 1] = {label = label, x = x, y = y, speed = math.random(13, 42)}
+        local rowTransparency = {0.40, 0.60, 0.72, 0.83, 0.90, 0.95, 0.97}
+        local columnCount = 26
+        for column = 1, columnCount do
+            local x = (column - 0.5) * (510 / columnCount) + math.random(-3, 3)
+            local glyphs = {}
+            for row = 1, #rowTransparency do
+                local label = make("TextLabel", {Position = UDim2.fromOffset(x, -row * 18), Size = UDim2.fromOffset(12, 16), BackgroundTransparency = 1, Font = Enum.Font.Code, Text = matrixChars[math.random(1, #matrixChars)], TextSize = math.random(12, 16), TextColor3 = row == 1 and crimsonBright or (row <= 3 and crimson or crimsonDim), TextTransparency = rowTransparency[row]}, panel)
+                glyphs[#glyphs + 1] = label
+            end
+            matrixColumns[#matrixColumns + 1] = {x = x, y = math.random(-320, 0), speed = math.random(66, 132), glyphs = glyphs}
         end
 
         local function text(value, position, size, fontSize, color, font, align)
@@ -165,7 +177,10 @@ local function CreateBootOverlay()
         detail.TextWrapped = true
         detail.Visible = false
 
+        make("Frame", {Position = UDim2.fromOffset(26, 212), Size = UDim2.fromOffset(458, 1), BorderSizePixel = 0, BackgroundColor3 = crimson, BackgroundTransparency = 0.55}, panel)
+        text("BUILD 4.0.0", UDim2.fromOffset(386, 21), UDim2.fromOffset(98, 14), 9, muted, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
         text("AZ STUDIOS  ·  OBSIDIAN INTERFACE", UDim2.fromOffset(26, 222), UDim2.fromOffset(296, 13), 9, muted, Enum.Font.Gotham)
+        text("MENU · INSERT", UDim2.fromOffset(386, 222), UDim2.fromOffset(98, 13), 8, muted, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 
         -- shimmer sweep across the title every few seconds
         task.spawn(function()
@@ -181,6 +196,7 @@ local function CreateBootOverlay()
         local last = start
         local rotorVelocity = 40 -- deg/s, springed back toward base; stages kick it higher
         local matrixClock = 0
+        local targetProgress, shownProgress = 0, 0
         animation = RunService.RenderStepped:Connect(function()
             local now = os.clock()
             local elapsed = now - start
@@ -188,26 +204,32 @@ local function CreateBootOverlay()
             last = now
             rotorVelocity = rotorVelocity + (40 - rotorVelocity) * math.min(1, dt * 2.1)
             rotor.Rotation = (rotor.Rotation + rotorVelocity * dt) % 360
+            if shownProgress < targetProgress then
+                shownProgress = math.min(targetProgress, shownProgress + math.max(dt * 0.85, 0.02))
+                percent.Text = string.format("%02d%%", math.floor(shownProgress * 100 + 0.5))
+            end
             local pulse = 0.5 + 0.5 * math.sin(elapsed * 1.7)
-            glow.BackgroundTransparency = 0.88 - 0.16 * pulse
+            glow.BackgroundTransparency = 0.90 - 0.10 * pulse
             stroke.Transparency = 0.3 + 0.18 * pulse
             ringStroke.Transparency = 0.1 + 0.32 * (0.5 + 0.5 * math.sin(elapsed * 2.3))
-            -- matrix rain, throttled to ~14 Hz
+            -- matrix rain, throttled to ~15 Hz
             matrixClock = matrixClock + dt
-            if matrixClock >= (1 / 14) then
+            if matrixClock >= (1 / 15) then
                 local step = matrixClock
                 matrixClock = 0
-                for _, glyph in ipairs(matrixGlyphs) do
-                    glyph.y = glyph.y + glyph.speed * step
-                    if glyph.y > 252 then
-                        glyph.y = -math.random(16, 150)
-                        glyph.x = math.random(0, 496)
-                        glyph.speed = math.random(13, 42)
-                        glyph.label.Text = matrixChars[math.random(1, #matrixChars)]
-                    elseif math.random() < 0.06 then
-                        glyph.label.Text = matrixChars[math.random(1, #matrixChars)]
+                for _, column in ipairs(matrixColumns) do
+                    column.y = column.y + column.speed * step
+                    if column.y - (#rowTransparency - 1) * 17 > 250 then
+                        column.y = -math.random(#rowTransparency * 17, #rowTransparency * 17 + 150)
+                        column.x = math.random(0, 496)
+                        column.speed = math.random(66, 132)
                     end
-                    glyph.label.Position = UDim2.fromOffset(glyph.x, glyph.y)
+                    for row, label in ipairs(column.glyphs) do
+                        if math.random() < 0.05 then
+                            label.Text = matrixChars[math.random(1, #matrixChars)]
+                        end
+                        label.Position = UDim2.fromOffset(column.x, column.y - (row - 1) * 17)
+                    end
                 end
             end
             -- drops with a gentle wobble and a stretch as they accelerate
@@ -234,7 +256,7 @@ local function CreateBootOverlay()
             if closed then return end
             progress = math.max(0, math.min(1, tonumber(progress) or 0))
             rotorVelocity = rotorVelocity + 150 -- the eye flares when a stage lands
-            percent.Text = string.format("%02d%%", math.floor(progress * 100 + 0.5))
+            targetProgress = progress
             if failed then
                 status.Text = "STARTUP FAILED"
                 status.TextColor3 = Color3.fromRGB(228, 96, 92)
@@ -258,6 +280,11 @@ local function CreateBootOverlay()
     end
     close = function(cancel)
         if closed then return end
+        if cancel ~= true then
+            -- keep the overlay up briefly so the design is readable even on fast machines
+            local remaining = 2.2 - (os.clock() - createTime)
+            if remaining > 0 then task.wait(remaining) end
+        end
         closed, cancelled = true, cancel == true
         if animation then animation:Disconnect() end
         if gui then gui:Destroy() end
@@ -265,9 +292,17 @@ local function CreateBootOverlay()
     end
     cancelBoot = function() close(true) end
     _G.AZLoadingClose = cancelBoot
+    local lastStageAt = 0
     return {
         Stage = function(message, progress, failed)
             if cancelled then error("AZ startup cancelled by a newer run") end
+            -- keep each stage on screen long enough to read before revealing the next
+            local hold = lastStageAt + 0.4 - os.clock()
+            if hold > 0 and not failed then
+                local waitFn = type(task) == "table" and task.wait or function() end
+                waitFn(hold)
+            end
+            lastStageAt = os.clock()
             setStage(message, progress, failed)
         end,
         Close = function() close(false) end,
@@ -356,7 +391,7 @@ local triggerRequiresAim = false
 local triggerRange = 0
 local hitboxVisible = false
 local hitboxScale = 1
-local showDistance, displayNames, espHealthText = true, false, false
+local showDistance, useUsernames, espHealthText = true, false, false
 local espMaxDistance, boxThickness = 0, 1.5
 local tracerOrigin = "Bottom"
 local espTeamColor = false
@@ -366,7 +401,6 @@ local crosshairVisible, showFPS = false, false
 
 
 -- ESP
-local ESPEnabled = false
 local TracersEnabled = false
 local BoxESPEnabled = false
 local NameESPEnabled = false
@@ -383,7 +417,6 @@ local fovAccents = true
 
 -- AIM (RAW System)
 local InstantAimlock = false
-local LegitAimlock = false
 local currentTarget = nil
 local excludedTargets = {}
 
@@ -457,12 +490,12 @@ local Window = Library:CreateWindow({
 -- TABS
 -- =============================================
 
+-- Tab creation order is the display order: Misc always sits directly above UI Settings.
 local Tabs = {
-    Aim = Window:AddTab("Aimlock", "crosshair"),
+    Aim = Window:AddTab("Aimbot", "crosshair"),
     ESP = Window:AddTab("ESP", "eye"),
     Team = Window:AddTab("Team", "users"),
-    Misc = Window:AddTab("Misc", "settings"),
-    Performance = Window:AddTab("Performance", "zap"),
+    Misc = Window:AddTab("Misc", "wrench"),
     UISettings = Window:AddTab("UI Settings", "settings"),
 }
 
@@ -918,7 +951,7 @@ end
 -- =============================================
 
 local function SkipCurrentTarget()
-    if InstantAimlock or LegitAimlock then
+    if InstantAimlock then
         if currentTarget then
             if not table.find(excludedTargets, currentTarget) then
                 table.insert(excludedTargets, currentTarget)
@@ -940,7 +973,7 @@ local function SkipCurrentTarget()
     else
         Library:Notify({
             Title = "Target Skip",
-            Description = "Aimlock is not active.",
+            Description = "Aimbot is not active.",
             Time = 1
         })
     end
@@ -1005,7 +1038,7 @@ local function ReleaseTrigger()
 end
 
 local function TriggerBot()
-    if not TriggerBotEnabled or not Camera or (triggerRequiresAim and not (InstantAimlock or LegitAimlock)) or (triggerRequiresAim and HoldToAim and not aimHeld) then return end
+    if not TriggerBotEnabled or not Camera or (triggerRequiresAim and not InstantAimlock) or (triggerRequiresAim and HoldToAim and not aimHeld) then return end
     if mousePressed or os.clock() - lastShot < TriggerBotDelay then return end
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
@@ -1037,7 +1070,7 @@ end
 Connect(RunService.RenderStepped, function(dt)
     Camera = workspace.CurrentCamera
     if not Camera then return end
-    if (InstantAimlock or LegitAimlock) and (not HoldToAim or aimHeld) then
+    if InstantAimlock and (not HoldToAim or aimHeld) then
         AimAtTargets(GetTargets(), dt)
     else
         targetCircle.Visible = false
@@ -1082,6 +1115,11 @@ end)
 
 local modifiedHumanoid, originalSpeed, originalJump
 local speedApplied, jumpApplied = false, false
+
+-- Forget flipped-part bookkeeping after respawns so stale parts are not "restored"
+Connect(LocalPlayer.CharacterAdded, function()
+    for part in pairs(noclipFlipped) do noclipFlipped[part] = nil end
+end)
 local function RestoreMovement()
     if modifiedHumanoid and modifiedHumanoid.Parent then
         if speedApplied and originalSpeed then modifiedHumanoid.WalkSpeed = originalSpeed end
@@ -1132,8 +1170,8 @@ Connect(UserInputService.InputBegan, function(input, processed)
         InstantAimlock = not InstantAimlock
         if Toggles.InstantAimlock then Toggles.InstantAimlock:SetValue(InstantAimlock) end
         Library:Notify({
-            Title = "Aimlock",
-            Description = InstantAimlock and "Instant Aimlock Enabled" or "Instant Aimlock Disabled",
+            Title = "Aimbot",
+            Description = InstantAimlock and "Enabled" or "Disabled",
             Time = 2
         })
     end
@@ -1255,7 +1293,7 @@ local function UpdateESP()
         local root = char and char:FindFirstChild("HumanoidRootPart")
         local hum = char and char:FindFirstChildOfClass("Humanoid")
         if player ~= LocalPlayer and root and root:IsA("BasePart") and hum and hum.Health > 0
-            and IsEnemy(player) and (ESPEnabled or TracersEnabled or ChamsEnabled or hitboxVisible) then
+            and IsEnemy(player) and (BoxESPEnabled or NameESPEnabled or HealthESPEnabled or showDistance or TracersEnabled or ChamsEnabled or hitboxVisible) then
             local distance = (root.Position - Camera.CFrame.Position).Magnitude
             local origin, size
             if espMaxDistance == 0 or distance <= espMaxDistance then origin, size = GetScreenBounds(char, root) end
@@ -1265,7 +1303,7 @@ local function UpdateESP()
                 if espHighlightTarget and currentTarget == player then color = Color3.fromRGB(255, 184, 78) end
                 local left, top, right, bottom = origin.X, origin.Y, origin.X + size.X, origin.Y + size.Y
                 local mid = (left + right) / 2
-                if ESPEnabled and BoxESPEnabled then
+                if BoxESPEnabled then
                     if espBoxStyle == "Full" then
                         local shadow = GetDrawing(object, "boxShadow", "Square")
                         shadow.Position, shadow.Size, shadow.Color = origin, size, Color3.new(0, 0, 0)
@@ -1288,7 +1326,7 @@ local function UpdateESP()
                         end
                     end
                 end
-                if ESPEnabled and HealthESPEnabled then
+                if HealthESPEnabled then
                     local hp = hum.MaxHealth > 0 and math.clamp(hum.Health / hum.MaxHealth, 0, 1) or 0
                     local background = GetDrawing(object, "healthBackground", "Square")
                     background.Filled, background.Color, background.Transparency = true, Color3.fromRGB(8, 12, 20), 0.85
@@ -1302,13 +1340,13 @@ local function UpdateESP()
                         label.Position, label.Text, label.ZIndex, label.Visible = Vector2.new(right + 5, top), string.format("%d%%", math.floor(hp * 100 + 0.5)), 3, true
                     end
                 end
-                if ESPEnabled and NameESPEnabled then
+                if NameESPEnabled then
                     local name = GetDrawing(object, "name", "Text")
-                    name.Color, name.Size = color, 13
-                    name.Text = displayNames and player.DisplayName or player.Name
+                    name.Color, name.Size, name.Font = color, 14, Enum.Font.GothamBold
+                    name.Text = useUsernames and player.Name or player.DisplayName
                     name.Position, name.ZIndex, name.Visible = Vector2.new(mid, top - 18), 3, true
                 end
-                if ESPEnabled and showDistance then
+                if showDistance then
                     local label = GetDrawing(object, "distance", "Text")
                     label.Color, label.Size = Color3.fromRGB(203, 220, 233), 12
                     label.Text = string.format("%d STUDS", math.floor(distance + 0.5))
@@ -1365,34 +1403,96 @@ Connect(Players.PlayerRemoving, function(player)
     RefreshWhitelistDropdown(player)
 end)
 
+
+-- ===== SERVER & NOCLIP HELPERS =====
+local noclipConnection
+local noclipFlipped = {}
+local function SetNoclip(enabled)
+    if enabled then
+        if noclipConnection then return end
+        noclipConnection = RunService.Stepped:Connect(function()
+            local char = LocalPlayer.Character
+            if not char then return end
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then
+                    if noclipFlipped[part] == nil then noclipFlipped[part] = true end
+                    part.CanCollide = false
+                end
+            end
+        end)
+    else
+        if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end
+        for part in pairs(noclipFlipped) do
+            if part.Parent then pcall(function() part.CanCollide = true end) end
+        end
+        noclipFlipped = {}
+    end
+end
+
+local function GetPublicServers()
+    local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
+    local ok, raw = pcall(function() return game:HttpGet(url) end)
+    if not ok or type(raw) ~= "string" then return nil end
+    local decodeOk, decoded = pcall(function() return game:GetService("HttpService"):JSONDecode(raw) end)
+    if not decodeOk or type(decoded) ~= "table" or type(decoded.data) ~= "table" then return nil end
+    return decoded.data
+end
+
+local function HopToServer(smallest)
+    local servers = GetPublicServers()
+    if not servers then
+        Library:Notify({Title = "Servers", Description = "Could not fetch the public server list.", Time = 3})
+        return
+    end
+    local jobId = game.JobId
+    local candidates = {}
+    for _, server in ipairs(servers) do
+        local playing, maxPlayers = tonumber(server.playing), tonumber(server.maxPlayers)
+        if server.id and server.id ~= jobId and playing and maxPlayers and playing < maxPlayers then
+            candidates[#candidates + 1] = server
+        end
+    end
+    if #candidates == 0 then
+        Library:Notify({Title = "Servers", Description = "No other public servers found.", Time = 3})
+        return
+    end
+    local target
+    if smallest then
+        local lowest = math.huge
+        for _, server in ipairs(candidates) do
+            if server.playing < lowest then lowest = server.playing; target = server end
+        end
+    else
+        target = candidates[math.random(1, #candidates)]
+    end
+    local ok, err = pcall(function() game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, target.id, LocalPlayer) end)
+    if not ok then
+        Library:Notify({Title = "Servers", Description = "Teleport failed: " .. tostring(err), Time = 4})
+    end
+end
+
 -- =============================================
 -- UI AUFBAU
 -- =============================================
 
 -- ===== AIM TAB =====
-local AimLeft = Tabs.Aim:AddLeftGroupbox("Aimlock Settings")
-local AimRight = Tabs.Aim:AddRightGroupbox("Advanced Settings")
+local AimLeft = Tabs.Aim:AddLeftGroupbox("Aimbot")
+local AimRight = Tabs.Aim:AddRightGroupbox("Fine-Tuning")
+local AimCamera = Tabs.Aim:AddRightGroupbox("Camera & Crosshair")
+
+pcall(function() AimRight:SetMaxHeight(440) end)
 
 AimLeft:AddToggle("InstantAimlock", {
-    Text = "Instant Aimlock",
+    Text = "Enable aimbot",
     Default = false,
     Callback = function(v)
         InstantAimlock = v
-        if v and Toggles.LegitAimlock then Toggles.LegitAimlock:SetValue(false) end
     end
 })
 
-AimLeft:AddToggle("LegitAimlock", {
-    Text = "Legit Aimlock",
-    Default = false,
-    Callback = function(v)
-        LegitAimlock = v
-        if v and Toggles.InstantAimlock then Toggles.InstantAimlock:SetValue(false) end
-    end
-})
 
 AimLeft:AddSlider("LockDistance", {
-    Text = "Lock Distance",
+    Text = "Max range (studs, 0 = any)",
     Default = 0,
     Min = 0,
     Max = 5000,
@@ -1401,7 +1501,7 @@ AimLeft:AddSlider("LockDistance", {
 })
 
 AimLeft:AddSlider("FOVSize", {
-    Text = "FOV Size",
+    Text = "Targeting radius (px)",
     Default = 120,
     Min = 10,
     Max = 500,
@@ -1410,7 +1510,7 @@ AimLeft:AddSlider("FOVSize", {
 })
 
 AimLeft:AddSlider("AimSpeed", {
-    Text = "Aim Speed (0 = instant)",
+    Text = "Smoothing (0 = snappy)",
     Default = 50,
     Min = 0,
     Max = 200,
@@ -1425,10 +1525,10 @@ AimLeft:AddDropdown("TargetPart", {
     Callback = function(v) TargetPart = v end
 })
 
-AimLeft:AddLabel("Aimlock Key"):AddKeyPicker("AimKeyPicker", {
+AimLeft:AddLabel("Aim Key"):AddKeyPicker("AimKeyPicker", {
     Default = "E",
     Mode = "Press",
-    Text = "Aimlock Key",
+    Text = "Aim Key",
     ChangedCallback = function(Key)
         AimKey = typeof(Key) == "EnumItem" and Key or Enum.KeyCode[Key] or Enum.KeyCode.E
         aimHeld = false
@@ -1438,7 +1538,7 @@ AimLeft:AddLabel("Aimlock Key"):AddKeyPicker("AimKeyPicker", {
 AimLeft:AddDivider()
 
 AimLeft:AddToggle("FOVVisible", {
-    Text = "Show FOV Circle",
+    Text = "Show targeting circle",
     Default = true,
     Callback = function(v) FOVVisible = v end
 })
@@ -1457,34 +1557,34 @@ AimLeft:AddLabel("FOV Circle Color"):AddColorPicker("FOVColorPicker", {
 })
 
 AimRight:AddToggle("HoldToAim", {
-    Text = "Hold aim key (requires an aim mode)", Default = false,
+    Text = "Hold aim key to activate", Default = false,
     Callback = function(v) HoldToAim = v aimHeld = false end
 })
 AimRight:AddSlider("Prediction", {
-    Text = "Movement prediction (seconds)", Default = 0, Min = 0, Max = 0.5, Rounding = 2,
+    Text = "Prediction (seconds)", Default = 0, Min = 0, Max = 0.5, Rounding = 2,
     Callback = function(v) Prediction = v end
 })
 
 AimRight:AddToggle("TeamCheck", {
-    Text = "Team Check",
+    Text = "Skip team members",
     Default = true,
     Callback = function(v) TeamCheckEnabled = v end
 })
 
 AimRight:AddToggle("WallCheck", {
-    Text = "Wall Check",
+    Text = "Require line of sight",
     Default = true,
     Callback = function(v) WallCheckEnabled = v end
 })
 
 AimRight:AddToggle("TriggerBot", {
-    Text = "Trigger Bot",
+    Text = "Auto-fire when on target",
     Default = false,
     Callback = function(v) TriggerBotEnabled = v end
 })
 
 AimRight:AddSlider("TriggerDelay", {
-    Text = "Trigger Delay",
+    Text = "Auto-fire delay (seconds)",
     Default = 0.001,
     Min = 0.001,
     Max = 0.5,
@@ -1493,9 +1593,9 @@ AimRight:AddSlider("TriggerDelay", {
 })
 
 
-AimRight:AddDropdown("TargetPriority", { Text = "Target priority", Values = {"Screen", "Nearest", "Lowest health"}, Default = 1, Callback = function(v) priority = v end })
-AimRight:AddToggle("StickyTarget", { Text = "Keep current target", Default = true, Callback = function(v) stickyTarget = v end })
-AimRight:AddToggle("IgnoreForceFields", { Text = "Ignore force fields", Default = false, Callback = function(v) ignoreForceFields = v end })
+AimRight:AddDropdown("TargetPriority", { Text = "Target selection", Values = {"Screen", "Nearest", "Lowest health"}, Default = 1, Callback = function(v) priority = v end })
+AimRight:AddToggle("StickyTarget", { Text = "Stick to current target", Default = true, Callback = function(v) stickyTarget = v end })
+AimRight:AddToggle("IgnoreForceFields", { Text = "Skip force field targets", Default = false, Callback = function(v) ignoreForceFields = v end })
 AimRight:AddToggle("IgnoreAirborne", { Text = "Ignore airborne targets", Default = false, Callback = function(v) ignoreAirborne = v end })
 AimRight:AddSlider("MinHealth", { Text = "Minimum target health %", Default = 0, Min = 0, Max = 100, Rounding = 0, Callback = function(v) minHealthPercent = v end })
 AimRight:AddSlider("AimOffsetY", { Text = "Vertical aim offset (studs)", Default = 0, Min = -3, Max = 3, Rounding = 1, Callback = function(v) aimYOffset = v end })
@@ -1509,15 +1609,7 @@ AimRight:AddSlider("TriggerRange", { Text = "Trigger range (0 = aim range)", Def
 local ESPLeft = Tabs.ESP:AddLeftGroupbox("HUD elements")
 local ESPRight = Tabs.ESP:AddRightGroupbox("HUD styling")
 local ESPAdvanced = Tabs.ESP:AddRightGroupbox("Range & extras")
-ESPLeft:AddLabel({Text = "HUD controls boxes, names, health and distance. Tracers, highlights and preview are independent.", DoesWrap = true})
-
-ESPLeft:AddToggle("ESPEnable", {
-    Text = "Enable HUD",
-    Default = false,
-    Callback = function(v)
-        ESPEnabled = v
-    end
-})
+ESPLeft:AddLabel({Text = "Boxes, names, vertical health and distance are independent switches. Tracers, highlights and preview are separate too.", DoesWrap = true})
 
 ESPLeft:AddToggle("ESPBox", {
     Text = "Box ESP",
@@ -1557,8 +1649,8 @@ ESPRight:AddLabel("ESP Color"):AddColorPicker("ESPColorPicker", {
 ESPRight:AddDropdown("ESPBoxStyle", { Text = "Frame style", Values = {"Corners", "Full"}, Default = 1, Callback = function(v) espBoxStyle = v end })
 ESPRight:AddToggle("ESPHighlightTarget", { Text = "Highlight active target", Default = true, Callback = function(v) espHighlightTarget = v end })
 ESPRight:AddToggle("ESPDistance", { Text = "Show distance", Default = true, Callback = function(v) showDistance = v end })
-ESPRight:AddToggle("ESPDisplayName", { Text = "Use display names", Default = false, Callback = function(v) displayNames = v end })
-ESPRight:AddToggle("ESPHealthText", { Text = "Health percentage (requires health bar)", Default = false, Callback = function(v) espHealthText = v end })
+ESPRight:AddToggle("ESPUseUsernames", { Text = "Use usernames", Default = false, Callback = function(v) useUsernames = v end })
+ESPRight:AddToggle("ESPHealthText", { Text = "Health % (needs health bar)", Default = false, Callback = function(v) espHealthText = v end })
 ESPRight:AddToggle("ESPTeamColor", { Text = "Use team colors", Default = false, Callback = function(v) espTeamColor = v end })
 ESPAdvanced:AddSlider("ESPRange", { Text = "ESP range (0 = unlimited)", Default = 0, Min = 0, Max = 5000, Rounding = 0, Callback = function(v) espMaxDistance = v end })
 ESPRight:AddSlider("ESPBoxThickness", { Text = "Box thickness", Default = 1.5, Min = 1, Max = 5, Rounding = 1, Callback = function(v) boxThickness = v end })
@@ -1606,8 +1698,10 @@ Markers:AddSlider("TeamRingRadius", {Text = "Marker radius (studs)", Default = 3
 Markers:AddLabel("Marker color"):AddColorPicker("TeamRingColorPicker", {Default = Color3.fromRGB(62, 220, 255), Callback = function(v) _G.TeamColor = v end})
 
 -- ===== MISC TAB =====
-local MiscLeft = Tabs.Misc:AddLeftGroupbox("Misc Settings")
-local MiscRight = Tabs.Misc:AddRightGroupbox("More Options")
+local MiscLeft = Tabs.Misc:AddLeftGroupbox("Movement")
+local MiscRight = Tabs.Misc:AddRightGroupbox("Skys")
+local MiscPerformance = Tabs.Misc:AddLeftGroupbox("Performance")
+local MiscServers = Tabs.Misc:AddRightGroupbox("Servers")
 
 MiscLeft:AddToggle("SpeedToggle", {
     Text = "Speed",
@@ -1639,8 +1733,14 @@ MiscLeft:AddSlider("JumpValue", {
     Callback = function(v) jumpValue = v end
 })
 
+MiscLeft:AddToggle("Noclip", {
+    Text = "Noclip",
+    Default = false,
+    Callback = function(v) SetNoclip(v) end
+})
+
 MiscRight:AddDropdown("SkyPreset", {
-    Text = "Sky Presets",
+    Text = "Sky",
     Values = { "Default", "Moonlight", "Orange", "Aurora", "Space", "Universe", "Aesthetic", "Pink" },
     Default = 1,
     Callback = function(v) if v == "Default" then ResetSky() else SetSky(v) end end
@@ -1658,10 +1758,24 @@ MiscRight:AddButton({
     end
 })
 
-MiscRight:AddButton({
+MiscServers:AddButton({
     Text = "Rejoin",
     Func = function()
         game:GetService("TeleportService"):Teleport(game.PlaceId)
+    end
+})
+
+MiscServers:AddButton({
+    Text = "Server Hop",
+    Func = function()
+        HopToServer(false)
+    end
+})
+
+MiscServers:AddButton({
+    Text = "Join Smallest Server",
+    Func = function()
+        HopToServer(true)
     end
 })
 
@@ -1709,6 +1823,9 @@ local function SetFullbright(enabled)
         lightingOriginal = nil
     end
 end
+MiscPerformance:AddToggle("FPSBoost", { Text = "FPS boost (effects off)", Default = false, Callback = SetBoost })
+MiscPerformance:AddToggle("Fullbright", { Text = "Fullbright", Default = false, Callback = SetFullbright })
+MiscPerformance:AddToggle("ShowFPS", { Text = "FPS counter", Default = false, Callback = function(v) showFPS = v end })
 local fovCamera, originalCameraFOV
 local function RestoreCameraFOV()
     if fovCamera and originalCameraFOV then pcall(function() fovCamera.FieldOfView = originalCameraFOV end) end
@@ -1722,16 +1839,9 @@ Connect(RunService.RenderStepped, function()
         camera.FieldOfView = cameraFOV
     end
 end)
-local PerfLeft = Tabs.Performance:AddLeftGroupbox("Performance & visibility")
-local PerfRight = Tabs.Performance:AddRightGroupbox("Camera & overlay")
-pcall(function() PerfLeft:SetMaxHeight(440) end)
-pcall(function() PerfRight:SetMaxHeight(440) end)
-PerfLeft:AddToggle("FPSBoost", { Text = "FPS boost (effects off)", Default = false, Callback = SetBoost })
-PerfLeft:AddToggle("Fullbright", { Text = "Fullbright", Default = false, Callback = SetFullbright })
-PerfLeft:AddToggle("ShowFPS", { Text = "FPS counter", Default = false, Callback = function(v) showFPS = v end })
-PerfRight:AddToggle("Crosshair", { Text = "Crosshair", Default = false, Callback = function(v) crosshairVisible = v end })
-PerfRight:AddToggle("CustomCameraFOV", { Text = "Override camera FOV", Default = false, Callback = function(v) customFOV = v if not v then RestoreCameraFOV() end end })
-PerfRight:AddSlider("CameraFOV", { Text = "Camera FOV", Default = 70, Min = 30, Max = 120, Rounding = 0, Callback = function(v) cameraFOV = v end })
+AimCamera:AddToggle("Crosshair", { Text = "Crosshair overlay", Default = false, Callback = function(v) crosshairVisible = v end })
+AimCamera:AddToggle("CustomCameraFOV", { Text = "Override camera FOV", Default = false, Callback = function(v) customFOV = v if not v then RestoreCameraFOV() end end })
+AimCamera:AddSlider("CameraFOV", { Text = "Camera FOV (70 = default)", Default = 70, Min = 30, Max = 120, Rounding = 0, Callback = function(v) cameraFOV = v end })
 
 -- ===== INTERFACE SETTINGS =====
 local Interface = Tabs.UISettings:AddLeftGroupbox("Interface")
@@ -1770,6 +1880,7 @@ local function Cleanup()
     CleanupESP()
     SetBoost(false)
     SetFullbright(false)
+    SetNoclip(false)
     RestoreCameraFOV()
     targetText:Remove() fpsText:Remove() crossH:Remove() crossV:Remove()
     Circle:Remove()
@@ -1788,12 +1899,30 @@ _G.AZAimbotUnload = unloadThis
 Interface:AddButton({ Text = "Unload AZ AIMBOT", Func = function() Library:Unload() end })
 
 boot.Stage("Applying configuration", 0.85)
-SaveManager:LoadAutoloadConfig()
+local configOk, configProblem = pcall(function() SaveManager:LoadAutoloadConfig() end)
+if not configOk then
+    warn("AZ: saved configuration failed to load: " .. tostring(configProblem))
+    Library:Notify({Title = "Config", Description = "Saved configuration could not be loaded; defaults are used.", Time = 4})
+end
 boot.Stage("Systems ready", 1)
 task.wait(0.1)
 if boot.Cancelled() then error("AZ startup cancelled by a newer run") end
-boot.Close()
-Window:Toggle(true)
+if _G.AZPreviewLoading == true then
+    -- evaluation build: hold the boot overlay open indefinitely; press P to open the UI
+    boot.Stage("Preview mode · press P to open", 1)
+    local dismissed = false
+    Connect(UserInputService.InputBegan, function(input, processed)
+        if dismissed or processed then return end
+        if input.KeyCode == Enum.KeyCode.P then
+            dismissed = true
+            boot.Close()
+            Window:Toggle(true)
+        end
+    end)
+else
+    boot.Close()
+    Window:Toggle(true)
+end
 
 print("AZ AIMBOT ready | Menu: Insert (customizable) | Aim: E | Skip: Q / ButtonB")
 

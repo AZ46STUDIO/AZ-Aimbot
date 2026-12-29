@@ -1,0 +1,16 @@
+-- AZ AIMBOT — non-ending boot overlay preview
+-- Loads the AZ-Aimbot branch build and HOLDS the loading screen open forever
+-- so the animation can be evaluated at length. Press P to close the overlay
+-- and open the menu. This file is for design evaluation only.
+--
+--   loadstring(game:HttpGet("https://raw.githubusercontent.com/AZ46STUDIO/AZ-Aimbot/refs/heads/arena/334258f1-az-aimbot/AZ-LoadingPreview"))()
+
+_G.AZPreviewLoading = true
+
+local source = game:HttpGet("https://raw.githubusercontent.com/AZ46STUDIO/AZ-Aimbot/refs/heads/arena/334258f1-az-aimbot/AZ")
+local chunk, problem = loadstring(source)
+if not chunk then
+    warn("AZ AIMBOT preview: script failed to compile: " .. tostring(problem))
+    return
+end
+chunk()
