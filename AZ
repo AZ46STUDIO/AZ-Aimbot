@@ -1,6 +1,7 @@
 -- AZ boot overlay: progress represents real startup stages, not a timed percentage.
--- Itachi-inspired aesthetic: near-black canvas, bone-colored serif title, and a
--- procedurally drawn Sharingan eye with three tomoe and falling crimson drops.
+-- Itachi-inspired aesthetic: near-black canvas, bone-colored serif title, a
+-- procedurally drawn Sharingan eye (rotating comma tomoe, pulsing ring) and falling
+-- crimson drops; a faint red "hacker matrix" glyph rain sits behind the content.
 -- No external artwork is bundled; every element is a Roblox UI instance.
 if _G.AZLoadingClose then pcall(_G.AZLoadingClose) end
 if _G.AZAimbotUnload then pcall(_G.AZAimbotUnload) end
@@ -54,6 +55,18 @@ local function CreateBootOverlay()
         local divider = make("Frame", {Position = UDim2.fromOffset(346, 24), Size = UDim2.fromOffset(1, 200), BorderSizePixel = 0, BackgroundColor3 = crimson}, panel)
         make("UIGradient", {Color = ColorSequence.new(crimson, crimson), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1)}), Rotation = 90}, divider)
 
+        -- faint red "hacker matrix" glyph rain behind everything (ASCII only, mono font)
+        local matrixGlyphs = {}
+        local matrixCharset = "ABCDEF0123456789#$%&*+=<>/\\|~^;:"
+        local matrixChars = {}
+        for i = 1, #matrixCharset do matrixChars[#matrixChars + 1] = matrixCharset:sub(i, i) end
+        for i = 1, 26 do
+            local dim = (i % 3 ~= 0) -- a third of the glyphs burn a little brighter
+            local x, y = math.random(0, 496), math.random(-240, 248)
+            local label = make("TextLabel", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(12, 15), BackgroundTransparency = 1, Font = Enum.Font.Code, Text = matrixChars[math.random(1, #matrixChars)], TextSize = math.random(11, 15), TextColor3 = dim and crimsonDim or crimsonBright, TextTransparency = dim and 0.88 or 0.78}, panel)
+            matrixGlyphs[#matrixGlyphs + 1] = {label = label, x = x, y = y, speed = math.random(13, 42)}
+        end
+
         local function text(value, position, size, fontSize, color, font, align)
             local label = make("TextLabel", {Position = position, Size = size, BackgroundTransparency = 1, Font = font or Enum.Font.Gotham, Text = value, TextSize = fontSize, TextColor3 = color, TextXAlignment = align or Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, panel)
             return label
@@ -61,7 +74,41 @@ local function CreateBootOverlay()
 
         -- left column (fixed 296px text width; UIScale handles small screens)
         text("A Z   S T U D I O S", UDim2.fromOffset(26, 21), UDim2.fromOffset(296, 14), 10, crimsonBright, Enum.Font.GothamBold)
-        text("AZ AIMBOT", UDim2.fromOffset(26, 38), UDim2.fromOffset(296, 42), 30, bone, Enum.Font.Garamond)
+        -- title: per-letter cascade (fade + rise); falls back to a static label on error
+        local titleStatic = true
+        pcall(function()
+            local TextService = game:GetService("TextService")
+            local letters = {}
+            local widths, x = {}, 0
+            for i = 1, #"AZ AIMBOT" do
+                local ch = ("AZ AIMBOT"):sub(i, i)
+                if ch ~= " " then widths[#widths + 1] = TextService:GetTextSize(ch, 30, Enum.Font.Garamond, Vector2.new(80, 60)).X + (i > 1 and 1.5 or 0) end
+            end
+            for i, letter_width in ipairs(widths) do x = x + letter_width end
+            if x <= 0 then error("cascade skipped") end
+            local cursor = 26
+            local index = 0
+            for i = 1, #"AZ AIMBOT" do
+                local ch = ("AZ AIMBOT"):sub(i, i)
+                if ch == " " then cursor = cursor + 9
+                else
+                    index = index + 1
+                    local w = widths[index] - 1.5
+                    local label = make("TextLabel", {Position = UDim2.fromOffset(cursor, 44), Size = UDim2.fromOffset(w + 12, 40), BackgroundTransparency = 1, Font = Enum.Font.Garamond, Text = ch, TextSize = 30, TextColor3 = bone, TextTransparency = 1}, panel)
+                    TweenService:Create(label, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0, Position = UDim2.fromOffset(cursor, 38)}):Play()
+                    letters[#letters + 1] = label
+                    cursor = cursor + w + 1.5
+                end
+            end
+            titleStatic = false
+        end)
+        if titleStatic then
+            text("AZ AIMBOT", UDim2.fromOffset(26, 38), UDim2.fromOffset(296, 42), 30, bone, Enum.Font.Garamond)
+        end
+        -- shimmer sweep across the title zone (clipped to the title box)
+        local titleClip = make("Frame", {Position = UDim2.fromOffset(26, 32), Size = UDim2.fromOffset(296, 44), BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true}, panel)
+        local shimmer = make("Frame", {Position = UDim2.fromOffset(-80, 0), Size = UDim2.fromOffset(64, 44), BackgroundColor3 = Color3.fromRGB(255, 244, 232), BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 2}, titleClip)
+        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(255, 244, 232), Color3.fromRGB(255, 244, 232)), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1)}), Rotation = 75}, shimmer)
         make("Frame", {Position = UDim2.fromOffset(26, 88), Size = UDim2.fromOffset(58, 2), BackgroundColor3 = crimsonBright, BorderSizePixel = 0}, panel)
         text("PRECISION  ·  CONTROL  ·  VISION", UDim2.fromOffset(26, 97), UDim2.fromOffset(296, 14), 9, muted, Enum.Font.Gotham)
 
@@ -71,20 +118,33 @@ local function CreateBootOverlay()
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, glow)
         local iris = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundColor3 = Color3.fromRGB(122, 18, 24), BorderSizePixel = 0}, panel)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, iris)
-        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(160, 30, 36), Color3.fromRGB(58, 8, 12)), Rotation = 45}, iris)
-        local rotor = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundTransparency = 1}, panel)
+        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(168, 32, 38), Color3.fromRGB(52, 6, 10)), Rotation = 45}, iris)
+        -- the black rim every Sharingan has around its iris
+        local irisRim = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundTransparency = 1, BorderSizePixel = 0}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, irisRim)
+        make("UIStroke", {Color = Color3.fromRGB(9, 6, 7), Transparency = 0.12, Thickness = 7}, irisRim)
+        local rotor = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundTransparency = 1, Rotation = 0}, panel)
         for _, angle in ipairs({math.rad(90), math.rad(210), math.rad(330)}) do
             local dx, dy = math.cos(angle) * 26, math.sin(angle) * 26
-            local tomoe = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44 + dx, 44 + dy), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.fromRGB(12, 6, 7), BorderSizePixel = 0}, rotor)
+            local tomoe = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44 + dx, 44 + dy), Size = UDim2.fromOffset(15, 15), BackgroundColor3 = Color3.fromRGB(12, 6, 7), BorderSizePixel = 0}, rotor)
             make("UICorner", {CornerRadius = UDim.new(1, 0)}, tomoe)
-            local tail = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44 + dx + math.cos(angle + math.rad(45)) * 6.5, 44 + dy + math.sin(angle + math.rad(45)) * 6.5), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.fromRGB(12, 6, 7), BorderSizePixel = 0}, rotor)
+            local tail = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44 + dx + math.cos(angle + math.rad(45)) * 7.5, 44 + dy + math.sin(angle + math.rad(45)) * 7.5), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Color3.fromRGB(12, 6, 7), BorderSizePixel = 0}, rotor)
             make("UICorner", {CornerRadius = UDim.new(1, 0)}, tail)
         end
-        local pupil = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(19, 19), BackgroundColor3 = Color3.fromRGB(8, 4, 5), BorderSizePixel = 0}, panel)
+        local pupil = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromRGB(8, 4, 5), BorderSizePixel = 0}, panel)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, pupil)
+        make("UIStroke", {Color = crimsonBright, Transparency = 0.45, Thickness = 1}, pupil)
         local ring = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundTransparency = 1, BorderSizePixel = 0}, panel)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, ring)
         local ringStroke = make("UIStroke", {Color = crimsonBright, Transparency = 0.18, Thickness = 2}, ring)
+        -- eyelid: black veil that melts away to "open" the Sharingan
+        local lid = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(94, 94), BackgroundColor3 = Color3.fromRGB(4, 3, 5), BorderSizePixel = 0}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, lid)
+        pcall(function()
+            local tween = TweenService:Create(lid, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
+            tween:Play()
+            task.delay(0.75, function() if not closed and lid then lid.Visible = false end end)
+        end)
 
         -- crimson droplets falling from the eye into empty panel space
         local droplets = {}
@@ -107,14 +167,50 @@ local function CreateBootOverlay()
 
         text("AZ STUDIOS  ·  OBSIDIAN INTERFACE", UDim2.fromOffset(26, 222), UDim2.fromOffset(296, 13), 9, muted, Enum.Font.Gotham)
 
+        -- shimmer sweep across the title every few seconds
+        task.spawn(function()
+            while not closed do
+                task.wait(4.2)
+                if closed then break end
+                shimmer.Position = UDim2.fromOffset(-80, 0)
+                TweenService:Create(shimmer, TweenInfo.new(1.15, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {Position = UDim2.fromOffset(360, 0)}):Play()
+            end
+        end)
+
         local start = os.clock()
+        local last = start
+        local rotorVelocity = 40 -- deg/s, springed back toward base; stages kick it higher
+        local matrixClock = 0
         animation = RunService.RenderStepped:Connect(function()
-            local elapsed = os.clock() - start
-            rotor.Rotation = (elapsed * 42) % 360
+            local now = os.clock()
+            local elapsed = now - start
+            local dt = math.min(now - last, 0.1)
+            last = now
+            rotorVelocity = rotorVelocity + (40 - rotorVelocity) * math.min(1, dt * 2.1)
+            rotor.Rotation = (rotor.Rotation + rotorVelocity * dt) % 360
             local pulse = 0.5 + 0.5 * math.sin(elapsed * 1.7)
             glow.BackgroundTransparency = 0.88 - 0.16 * pulse
             stroke.Transparency = 0.3 + 0.18 * pulse
             ringStroke.Transparency = 0.1 + 0.32 * (0.5 + 0.5 * math.sin(elapsed * 2.3))
+            -- matrix rain, throttled to ~14 Hz
+            matrixClock = matrixClock + dt
+            if matrixClock >= (1 / 14) then
+                local step = matrixClock
+                matrixClock = 0
+                for _, glyph in ipairs(matrixGlyphs) do
+                    glyph.y = glyph.y + glyph.speed * step
+                    if glyph.y > 252 then
+                        glyph.y = -math.random(16, 150)
+                        glyph.x = math.random(0, 496)
+                        glyph.speed = math.random(13, 42)
+                        glyph.label.Text = matrixChars[math.random(1, #matrixChars)]
+                    elseif math.random() < 0.06 then
+                        glyph.label.Text = matrixChars[math.random(1, #matrixChars)]
+                    end
+                    glyph.label.Position = UDim2.fromOffset(glyph.x, glyph.y)
+                end
+            end
+            -- drops with a gentle wobble and a stretch as they accelerate
             for _, drop in ipairs(droplets) do
                 local t = (elapsed + drop.delay) % drop.cycle
                 local fallTime = 1.45
@@ -125,8 +221,9 @@ local function CreateBootOverlay()
                     if p < 0.12 then alpha = p / 0.12
                     elseif p > 0.72 then alpha = math.max(0, 1 - (p - 0.72) / 0.28)
                     else alpha = 1 end
-                    drop.frame.Position = UDim2.fromOffset(eyeX + drop.sway, 140 + eased * 104)
-                    drop.frame.Size = UDim2.fromOffset(3 + math.floor(2 * p), 6 + 10 * p)
+                    local wobble = math.sin(elapsed * 6 + drop.delay * 7) * 1.5
+                    drop.frame.Position = UDim2.fromOffset(eyeX + drop.sway + wobble, 140 + eased * 104)
+                    drop.frame.Size = UDim2.fromOffset(3 + math.floor(3 * p), 6 + 12 * p)
                     drop.frame.BackgroundTransparency = 1 - 0.72 * alpha
                 else
                     drop.frame.BackgroundTransparency = 1
@@ -136,6 +233,7 @@ local function CreateBootOverlay()
         setStage = function(message, progress, failed)
             if closed then return end
             progress = math.max(0, math.min(1, tonumber(progress) or 0))
+            rotorVelocity = rotorVelocity + 150 -- the eye flares when a stage lands
             percent.Text = string.format("%02d%%", math.floor(progress * 100 + 0.5))
             if failed then
                 status.Text = "STARTUP FAILED"
@@ -185,13 +283,33 @@ local function StartAZ()
 -- =============================================
 
 -- ===== OBSIDIAN LADEN =====
+-- Fetch all three chunks in parallel; execution order stays Library -> ThemeManager -> SaveManager.
 boot.Stage("Connecting to interface", 0.08)
 local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
-local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
-bootLibrary = Library
+local bodies, remaining, firstDownloadError = {}, 3, nil
+local function FetchPart(key, url)
+    task.spawn(function()
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if ok and type(body) == "string" and #body > 0 then
+            bodies[key] = body
+        else
+            firstDownloadError = firstDownloadError or (key .. ": " .. tostring(body))
+        end
+        remaining = remaining - 1
+    end)
+end
+FetchPart("Library", repo .. "Library.lua")
+FetchPart("ThemeManager", repo .. "addons/ThemeManager.lua")
+FetchPart("SaveManager", repo .. "addons/SaveManager.lua")
+local fetchDeadline = os.clock() + 30
+while remaining > 0 and os.clock() < fetchDeadline do task.wait(0.01) end
+if remaining > 0 then error("interface download timed out after 30s") end
+if firstDownloadError then error("interface download failed - " .. firstDownloadError) end
 boot.Stage("Loading visual modules", 0.25)
-local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
-local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+local Library = loadstring(bodies.Library)()
+bootLibrary = Library
+local ThemeManager = loadstring(bodies.ThemeManager)()
+local SaveManager = loadstring(bodies.SaveManager)()
 boot.Stage("Initializing systems", 0.42)
 
 -- Globale Zugriffstabellen
@@ -327,7 +445,12 @@ local Window = Library:CreateWindow({
     Icon = "rbxassetid://114073984598202",
     ToggleKeybind = Enum.KeyCode.Insert,
     GlobalSearch = true,
-    Animations = {ToggleWindow = true, TabSwitch = true, Groupbox = true, Dropdown = true, KeyPicker = true},
+    Snapping = true,
+    SnapDistance = 28,
+    SnapMargin = 8,
+    SnapAvoidCoreGui = true,
+    TabButtonsStyle = {Indicator = true, IndicatorWidth = 2, IndicatorHeight = 20},
+    Animations = {ToggleWindow = true, TabSwitch = true, Groupbox = true, Dropdown = true, KeyPicker = true, ColorPicker = true},
 })
 
 -- =============================================
@@ -1450,7 +1573,7 @@ local Markers = Tabs.Team:AddRightGroupbox("Roster markers")
 Roster:AddLabel({Text = "Protected players are excluded from aim, trigger and ESP even when the Roblox team check is off.", DoesWrap = true})
 teamStatusLabel = Roster:AddLabel("Protected players: 0  |  Selection is session-only")
 WhitelistDropdown = Roster:AddDropdown("WhitelistDropdown", {
-    Text = "Protected players", Values = GetWhitelistOptions(), Default = {}, Multi = true, Searchable = true,
+    Text = "Protected players", Values = GetWhitelistOptions(), Default = {}, Multi = true, Searchable = true, AutoWidth = true,
     Callback = function(value)
         if syncingWhitelist then return end
         local selected = {}
@@ -1601,6 +1724,8 @@ Connect(RunService.RenderStepped, function()
 end)
 local PerfLeft = Tabs.Performance:AddLeftGroupbox("Performance & visibility")
 local PerfRight = Tabs.Performance:AddRightGroupbox("Camera & overlay")
+pcall(function() PerfLeft:SetMaxHeight(440) end)
+pcall(function() PerfRight:SetMaxHeight(440) end)
 PerfLeft:AddToggle("FPSBoost", { Text = "FPS boost (effects off)", Default = false, Callback = SetBoost })
 PerfLeft:AddToggle("Fullbright", { Text = "Fullbright", Default = false, Callback = SetFullbright })
 PerfLeft:AddToggle("ShowFPS", { Text = "FPS counter", Default = false, Callback = function(v) showFPS = v end })
@@ -1616,8 +1741,9 @@ Library.ToggleKeybind = Interface:AddLabel("Menu key"):AddKeyPicker("MenuKey", {
 })
 Interface:AddDropdown("UIScale", {Text = "Interface scale", Values = {"75%", "100%", "125%", "150%"}, Default = 2,
     Callback = function(value) if value then Library:SetDPIScale(tonumber(value:match("%d+")) or 100) end end})
-Interface:AddDropdown("NotificationSide", {Text = "Notifications", Values = {"Right", "Left"}, Default = 1,
+Interface:AddDropdown("NotificationSide", {Text = "Notifications", Values = {"Right", "Left", "TopRight", "TopLeft", "BottomRight", "BottomLeft"}, Default = 1,
     Callback = function(value) Library:SetNotifySide(value) end})
+Interface:AddToggle("AlwaysOnTop", {Text = "Window always on top", Default = false, Callback = function(v) pcall(function() Window:SetAlwaysOnTop(v) end) end})
 local brandLabel = Library:AddDraggableLabel("AZ  /  AIMBOT")
 brandLabel:SetVisible(false)
 Interface:AddToggle("BrandOverlay", {Text = "Show AZ overlay", Default = false, Callback = function(v) brandLabel:SetVisible(v) end})
@@ -1664,7 +1790,7 @@ Interface:AddButton({ Text = "Unload AZ AIMBOT", Func = function() Library:Unloa
 boot.Stage("Applying configuration", 0.85)
 SaveManager:LoadAutoloadConfig()
 boot.Stage("Systems ready", 1)
-task.wait(0.35)
+task.wait(0.1)
 if boot.Cancelled() then error("AZ startup cancelled by a newer run") end
 boot.Close()
 Window:Toggle(true)

@@ -29,6 +29,16 @@ Instance = { new = function(kind)
 end }
 function gethui() return {} end
 local playersService = { LocalPlayer = { WaitForChild = function(self, _) return {} end } }
+local textService = {}
+function textService.GetTextSize(self, text, size, font, bounds)
+    return { X = #text * size * 0.62, Y = size }
+end
+local spawnedTasks = {}
+task = {
+    spawn = function(fn) table.insert(spawnedTasks, fn) end,
+    delay = function(_, fn) table.insert(spawnedTasks, fn) end,
+    wait = function(_) return 0 end,
+}
 local runService = {}
 runService.RenderStepped = {}
 function runService.RenderStepped.Connect(self, cb)
@@ -47,7 +57,8 @@ function game:GetService(name)
     if name == "RunService" then return runService
     elseif name == "TweenService" then return tweenService
     elseif name == "CoreGui" then return coreGui
-    elseif name == "Players" then return playersService end
+    elseif name == "Players" then return playersService
+    elseif name == "TextService" then return textService end
     return {}
 end
 Enum = setmetatable({}, { __index = function(_, ns)
@@ -152,6 +163,17 @@ class BootOverlayTests(unittest.TestCase):
         second.Stage("Systems ready", 1)
         second.Close()
         self.assertIsNone(self.lua.globals()._G.AZLoadingClose)
+
+    def test_sharingan_matrix_and_title_cascade_created(self):
+        boot, registry, render_conns = self.rebuild()
+        labels = find_all(registry, "TextLabel")
+        letters = [l for l in labels if l.Font == "Font.Garamond" and l.TextSize == 30]
+        self.assertEqual(len(letters), 8, "AZ AIMBOT cascade should create one label per non-space letter")
+        matrix = [l for l in labels if l.Font == "Font.Code"]
+        self.assertEqual(len(matrix), 26)
+        rotor = find_one(find_all(registry, "Frame"), lambda f: getattr(f, "Rotation", None) is not None)
+        self.assertIsNotNone(rotor)
+        boot.Close()
 
     def test_render_callback_and_droplets_do_not_error_over_time(self):
         boot, registry, render_conns = self.rebuild()
