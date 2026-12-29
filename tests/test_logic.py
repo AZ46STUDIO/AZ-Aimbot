@@ -23,6 +23,8 @@ class LogicTests(unittest.TestCase):
         self.lua.execute("""
             warn=function(...) end
             game={}; function game:GetService(_) return {} end
+            task={wait=function(_) return end}
+            os={clock=function() return 0 end}
             Instance={new=function(_) error("no GUI access") end}
         """)
         loader = SOURCE.split('local function StartAZ()', 1)[0]
