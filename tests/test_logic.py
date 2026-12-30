@@ -90,7 +90,8 @@ class LogicTests(unittest.TestCase):
             player={Character=char,Name="Target",DisplayName="Target",TeamColor={Color={}}}
             LocalPlayer={}; Players={}; function Players:GetPlayers() return {player} end
             function IsEnemy(_) return true end
-            ESPObjects={}; ESPEnabled=true; HealthESPEnabled=true; BoxESPEnabled=false
+            ESPObjects={}; bootComplete=true; HealthESPEnabled=true; BoxESPEnabled=false
+            Enum={Font={GothamBold="Font.GothamBold"}}
             TracersEnabled=false; ChamsEnabled=false; hitboxVisible=false; espMaxDistance=0
             espHealthText=true; showDistance=false; NameESPEnabled=false; displayNames=false
             espTeamColor=false; ESPColor={}; espHighlightTarget=false; boxThickness=1
@@ -132,9 +133,10 @@ class LogicTests(unittest.TestCase):
             root={Position={X=0,Y=0,Z=10}}
             cf={}; function cf:PointToWorldSpace(point) return point end
             character={}; function character:GetBoundingBox() return cf, {X=4,Y=6,Z=2} end
+            os={clock=function() return 100 end}
         """)
-        code = SOURCE.split('local function GetScreenBounds(character, root)', 1)[1].split('\nlocal function DrawLine', 1)[0]
-        self.lua.execute('function GetScreenBounds(character, root)' + code)
+        code = SOURCE.split('local function GetScreenBounds(character, root, object)', 1)[1].split('\nlocal function DrawLine', 1)[0]
+        self.lua.execute('function GetScreenBounds(character, root, object)' + code)
         g = self.lua.globals()
         origin, size = g.GetScreenBounds(g.character, g.root)
         self.assertEqual((origin.X, origin.Y, size.X, size.Y), (380, 270, 40, 60))

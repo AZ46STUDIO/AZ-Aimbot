@@ -38,6 +38,10 @@ local function CreateBootOverlay()
 
         local backdrop = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(3, 3, 5), BackgroundTransparency = 0.18, BorderSizePixel = 0}, gui)
         make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(12, 8, 10), Color3.fromRGB(2, 2, 4)), Rotation = 90}, backdrop)
+        local shadowFar = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 12), Size = UDim2.fromOffset(576, 314), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.76, BorderSizePixel = 0}, backdrop)
+        make("UICorner", {CornerRadius = UDim.new(0, 22)}, shadowFar)
+        local shadowNear = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 5), Size = UDim2.fromOffset(534, 274), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, BorderSizePixel = 0}, backdrop)
+        make("UICorner", {CornerRadius = UDim.new(0, 17)}, shadowNear)
         local panel = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(510, 248), BackgroundColor3 = Color3.fromRGB(20, 15, 16), BorderSizePixel = 0, ClipsDescendants = true}, backdrop)
         -- scale the whole card down on small viewports instead of clipping it
         pcall(function()
@@ -80,12 +84,13 @@ local function CreateBootOverlay()
         end
 
         local function text(value, position, size, fontSize, color, font, align)
-            local label = make("TextLabel", {Position = position, Size = size, BackgroundTransparency = 1, Font = font or Enum.Font.Gotham, Text = value, TextSize = fontSize, TextColor3 = color, TextXAlignment = align or Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, panel)
+            local label = make("TextLabel", {Position = position, Size = size, BackgroundTransparency = 1, Font = font or Enum.Font.Gotham, Text = value, TextSize = fontSize, TextColor3 = color, TextXAlignment = align or Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextStrokeColor3 = Color3.fromRGB(10, 6, 7), TextStrokeTransparency = 0.75}, panel)
             return label
         end
 
         -- left column (fixed 296px text width; UIScale handles small screens)
-        text("A Z   S T U D I O S", UDim2.fromOffset(26, 21), UDim2.fromOffset(296, 14), 10, crimsonBright, Enum.Font.GothamBold)
+        make("Frame", {Position = UDim2.fromOffset(26, 22), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = crimsonBright, BorderSizePixel = 0}, panel)
+        text("A Z   S T U D I O S", UDim2.fromOffset(38, 21), UDim2.fromOffset(284, 14), 10, crimsonBright, Enum.Font.GothamBold)
         -- title: per-letter cascade (fade + rise); falls back to a static label on error
         local titleStatic = true
         pcall(function()
@@ -106,7 +111,7 @@ local function CreateBootOverlay()
                 else
                     index = index + 1
                     local w = widths[index] - 1.5
-                    local label = make("TextLabel", {Position = UDim2.fromOffset(cursor, 44), Size = UDim2.fromOffset(w + 12, 40), BackgroundTransparency = 1, Font = Enum.Font.Garamond, Text = ch, TextSize = 30, TextColor3 = bone, TextTransparency = 1}, panel)
+                    local label = make("TextLabel", {Position = UDim2.fromOffset(cursor, 44), Size = UDim2.fromOffset(w + 12, 40), BackgroundTransparency = 1, Font = Enum.Font.Garamond, Text = ch, TextSize = 30, TextColor3 = bone, TextTransparency = 1, TextStrokeColor3 = Color3.fromRGB(10, 6, 7), TextStrokeTransparency = 0.7}, panel)
                     TweenService:Create(label, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0, Position = UDim2.fromOffset(cursor, 38)}):Play()
                     letters[#letters + 1] = label
                     cursor = cursor + w + 1.5
@@ -146,11 +151,18 @@ local function CreateBootOverlay()
         local pupil = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromRGB(8, 4, 5), BorderSizePixel = 0}, panel)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, pupil)
         make("UIStroke", {Color = crimsonBright, Transparency = 0.45, Thickness = 1}, pupil)
+        local irisInner = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(62, 62), BackgroundTransparency = 1, BorderSizePixel = 0}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, irisInner)
+        make("UIStroke", {Color = crimsonBright, Transparency = 0.6, Thickness = 1}, irisInner)
+        local spec = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX - 19, eyeY - 21), Size = UDim2.fromOffset(15, 10), BackgroundColor3 = Color3.fromRGB(255, 216, 206), BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 2}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, spec)
+        local specDot = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX - 13, eyeY - 15), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(255, 241, 235), BackgroundTransparency = 0.08, BorderSizePixel = 0, ZIndex = 2}, panel)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, specDot)
         local ring = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(88, 88), BackgroundTransparency = 1, BorderSizePixel = 0}, panel)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, ring)
         local ringStroke = make("UIStroke", {Color = crimsonBright, Transparency = 0.18, Thickness = 2}, ring)
         -- eyelid: black veil that melts away to "open" the Sharingan
-        local lid = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(94, 94), BackgroundColor3 = Color3.fromRGB(4, 3, 5), BorderSizePixel = 0}, panel)
+        local lid = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(eyeX, eyeY), Size = UDim2.fromOffset(94, 94), BackgroundColor3 = Color3.fromRGB(4, 3, 5), BorderSizePixel = 0, ZIndex = 5}, panel)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, lid)
         pcall(function()
             local tween = TweenService:Create(lid, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
@@ -170,9 +182,25 @@ local function CreateBootOverlay()
         local percent = text("00%", UDim2.fromOffset(260, 148), UDim2.fromOffset(62, 18), 11, crimsonBright, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
         local track = make("Frame", {Position = UDim2.fromOffset(26, 176), Size = UDim2.fromOffset(296, 5), BackgroundColor3 = Color3.fromRGB(42, 32, 32), BorderSizePixel = 0}, panel)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, track)
+        for i = 1, 3 do
+            make("Frame", {Position = UDim2.fromOffset(26 + math.floor(296 * i / 4), 176), Size = UDim2.fromOffset(1, 5), BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(10, 8, 9), BackgroundTransparency = 0.3, ZIndex = 1}, panel)
+        end
+        local barClip = make("Frame", {Position = UDim2.fromOffset(26, 176), Size = UDim2.fromOffset(296, 5), BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2}, panel)
+        local barShine = make("Frame", {Position = UDim2.fromOffset(-60, 0), Size = UDim2.fromOffset(46, 5), BackgroundColor3 = Color3.fromRGB(255, 216, 206), BackgroundTransparency = 0.72, BorderSizePixel = 0}, barClip)
+        make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(255, 216, 206), Color3.fromRGB(255, 216, 206)), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.4), NumberSequenceKeypoint.new(1, 1)}), Rotation = 75}, barShine)
+        task.spawn(function()
+            while not closed do
+                task.wait(2.6)
+                if closed then break end
+                barShine.Position = UDim2.fromOffset(-60, 0)
+                TweenService:Create(barShine, TweenInfo.new(1.05, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {Position = UDim2.fromOffset(310, 0)}):Play()
+            end
+        end)
         local fill = make("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = crimson, BorderSizePixel = 0}, track)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, fill)
         make("UIGradient", {Color = ColorSequence.new(crimsonDim, crimsonBright)}, fill)
+        local barEdge = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(26, 178.5), Size = UDim2.fromOffset(4, 9), BackgroundColor3 = Color3.fromRGB(255, 122, 110), BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 3}, panel)
+        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, barEdge)
         local detail = text("", UDim2.fromOffset(26, 189), UDim2.fromOffset(296, 26), 9, Color3.fromRGB(224, 122, 122), Enum.Font.Gotham)
         detail.TextWrapped = true
         detail.Visible = false
@@ -192,6 +220,7 @@ local function CreateBootOverlay()
             end
         end)
 
+        local statusBase
         local start = os.clock()
         local last = start
         local rotorVelocity = 40 -- deg/s, springed back toward base; stages kick it higher
@@ -207,6 +236,11 @@ local function CreateBootOverlay()
             if shownProgress < targetProgress then
                 shownProgress = math.min(targetProgress, shownProgress + math.max(dt * 0.85, 0.02))
                 percent.Text = string.format("%02d%%", math.floor(shownProgress * 100 + 0.5))
+            end
+            barEdge.Position = UDim2.fromOffset(26 + 296 * shownProgress, 178.5)
+            barEdge.BackgroundTransparency = shownProgress >= 1 and 0.55 or (0.05 + 0.3 * (0.5 + 0.5 * math.sin(elapsed * 3.2)))
+            if statusBase then
+                status.Text = statusBase .. string.rep(".", math.floor(elapsed * 1.6) % 4)
             end
             local pulse = 0.5 + 0.5 * math.sin(elapsed * 1.7)
             glow.BackgroundTransparency = 0.90 - 0.10 * pulse
@@ -258,6 +292,7 @@ local function CreateBootOverlay()
             rotorVelocity = rotorVelocity + 150 -- the eye flares when a stage lands
             targetProgress = progress
             if failed then
+                statusBase = nil
                 status.Text = "STARTUP FAILED"
                 status.TextColor3 = Color3.fromRGB(228, 96, 92)
                 percent.TextColor3 = Color3.fromRGB(228, 96, 92)
@@ -267,6 +302,7 @@ local function CreateBootOverlay()
                 detail.Visible = true
                 fill.BackgroundColor3 = Color3.fromRGB(150, 34, 32)
             else
+                statusBase = progress >= 1 and nil or string.upper(tostring(message))
                 status.Text = string.upper(tostring(message))
             end
             TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromScale(progress, 1)}):Play()
@@ -357,10 +393,12 @@ local RunService = game:GetService("RunService")
 local Camera = workspace.CurrentCamera
 local LocalPlayer = Players.LocalPlayer
 local UserInputService = game:GetService("UserInputService")
+local TextService = game:GetService("TextService")
 local Lighting = game:GetService("Lighting")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 local connections = {}
 local shuttingDown = false
+local bootComplete = false -- scene overlays (FOV circle, ESP, crosshair) stay hidden until the loading screen is gone
 local function Connect(signal, callback)
     local connection = signal:Connect(callback)
     table.insert(connections, connection)
@@ -388,7 +426,10 @@ local priority = "Screen"
 local minHealthPercent, aimYOffset, aimDeadzone = 0, 0, 0
 local showTargetMarker, showTargetInfo = true, false
 local triggerRequiresAim = false
-local triggerRange = 0
+local triggerFireMode = "R2" -- "R2" (controller shoot) or "Keybind" (PC)
+local triggerKeyHeld, triggerR2Held = false, false
+local TriggerKey = Enum.KeyCode.F
+local aimKeyName, triggerKeyName = "E", "F"
 local hitboxVisible = false
 local hitboxScale = 1
 local showDistance, useUsernames, espHealthText = true, false, false
@@ -504,7 +545,7 @@ local Tabs = {
 -- =============================================
 
 local Circle = Drawing.new("Circle")
-Circle.Visible = FOVVisible
+Circle.Visible = false -- shown only after the loading screen completes
 Circle.Color = AimbotFOVColor
 Circle.Thickness = 2
 Circle.NumSides = 100
@@ -539,7 +580,7 @@ Connect(RunService.RenderStepped, function()
         Camera.ViewportSize.Y / 2
     )
     Circle.Radius = FOV
-    Circle.Visible = FOVVisible
+    Circle.Visible = bootComplete and FOVVisible
     Circle.Filled = FOVCircleFilled
     Circle.Transparency = FOVCircleFilled and 0.3 or 1
     UpdateFOVColor()
@@ -548,7 +589,7 @@ Connect(RunService.RenderStepped, function()
     for i, direction in ipairs(directions) do
         local line = fovTicks[i]
         line.From, line.To = center + direction * (FOV + 3), center + direction * (FOV + 9)
-        line.Color, line.Visible = Circle.Color, FOVVisible and fovAccents
+        line.Color, line.Visible = Circle.Color, bootComplete and FOVVisible and fovAccents
     end
 end)
 
@@ -996,7 +1037,7 @@ local function AimAtTargets(Targets, dt)
     local targetPos = part.Position + part.AssemblyLinearVelocity * Prediction + Vector3.new(0, aimYOffset, 0)
     local markerPos, markerOnScreen = Camera:WorldToViewportPoint(targetPos)
     targetCircle.Position = Vector2.new(markerPos.X, markerPos.Y)
-    targetCircle.Visible = showTargetMarker and markerOnScreen and markerPos.Z > 0
+    targetCircle.Visible = bootComplete and showTargetMarker and markerOnScreen and markerPos.Z > 0
     local currentCF = Camera.CFrame
     if (targetPos - currentCF.Position).Magnitude < 0.001 then return end
     local projected = Camera:WorldToViewportPoint(targetPos)
@@ -1039,12 +1080,15 @@ end
 
 local function TriggerBot()
     if not TriggerBotEnabled or not Camera or (triggerRequiresAim and not InstantAimlock) or (triggerRequiresAim and HoldToAim and not aimHeld) then return end
+    if triggerFireMode == "R2" then
+        if not triggerR2Held then return end
+    elseif not triggerKeyHeld then return end
     if mousePressed or os.clock() - lastShot < TriggerBotDelay then return end
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances = LocalPlayer.Character and { LocalPlayer.Character } or {}
     params.IgnoreWater = true
-    local result = workspace:Raycast(Camera.CFrame.Position, Camera.CFrame.LookVector * (triggerRange > 0 and triggerRange or (LockDistance > 0 and LockDistance or 5000)), params)
+    local result = workspace:Raycast(Camera.CFrame.Position, Camera.CFrame.LookVector * (LockDistance > 0 and LockDistance or 5000), params)
     if not result then return end
     local hit = result.Instance
     local player
@@ -1094,19 +1138,19 @@ end
 for _, line in ipairs({crossH, crossV}) do line.Color = Color3.new(1, 1, 1) line.Thickness = 1 end
 local fpsAverage = 60
 Connect(RunService.RenderStepped, function(dt)
-    if not Camera then targetText.Visible = false fpsText.Visible = false crossH.Visible = false crossV.Visible = false return end
+    if not bootComplete or not Camera then targetText.Visible = false fpsText.Visible = false crossH.Visible = false crossV.Visible = false return end
     fpsAverage = fpsAverage * 0.9 + (1 / math.max(dt, 0.0001)) * 0.1
-    fpsText.Visible = showFPS
+    fpsText.Visible = bootComplete and showFPS
     fpsText.Position = Vector2.new(10, 10)
     fpsText.Text = string.format("FPS: %d", math.floor(fpsAverage + 0.5))
-    targetText.Visible = showTargetInfo and currentTarget ~= nil
+    targetText.Visible = bootComplete and showTargetInfo and currentTarget ~= nil
     targetText.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2 + FOV + 12)
     targetText.Color = Color3.new(1, 1, 1)
     if currentTarget then targetText.Text = "Target: " .. currentTarget.Name end
     local center = Camera.ViewportSize / 2
     crossH.From, crossH.To = center - Vector2.new(6, 0), center + Vector2.new(6, 0)
     crossV.From, crossV.To = center - Vector2.new(0, 6), center + Vector2.new(0, 6)
-    crossH.Visible, crossV.Visible = crosshairVisible, crosshairVisible
+    crossH.Visible, crossV.Visible = bootComplete and crosshairVisible, bootComplete and crosshairVisible
 end)
 
 -- =============================================
@@ -1163,6 +1207,11 @@ end)
 -- =============================================
 
 Connect(UserInputService.InputBegan, function(input, processed)
+    if not UserInputService:GetFocusedTextBox() then
+        -- R2 is the controller shoot button: games consume it, so ignore gameProcessedEvent for it
+        if input.KeyCode == Enum.KeyCode.ButtonR2 then triggerR2Held = true end
+        if input.KeyCode == TriggerKey then triggerKeyHeld = true end
+    end
     if processed or UserInputService:GetFocusedTextBox() then return end
     if input.KeyCode == AimKey and HoldToAim then
         aimHeld = true
@@ -1190,8 +1239,13 @@ end)
 
 Connect(Players.PlayerAdded, function() RefreshWhitelistDropdown() end)
 
+Connect(UserInputService.InputChanged, function(input)
+    if input.KeyCode == Enum.KeyCode.ButtonR2 then triggerR2Held = input.Position.Z > 0.5 end
+end)
 Connect(UserInputService.InputEnded, function(input)
     if input.KeyCode == AimKey then aimHeld = false end
+    if input.KeyCode == Enum.KeyCode.ButtonR2 then triggerR2Held = false end
+    if input.KeyCode == TriggerKey then triggerKeyHeld = false end
 end)
 
 -- ESP objects are owned per player and reused every frame. No character properties are modified.
@@ -1216,6 +1270,7 @@ local function GetDrawing(object, name, kind)
     drawing.Visible = false
     drawing.Transparency = 1
     if kind == "Text" then
+        drawing.Text = "" 
         drawing.Size, drawing.Center, drawing.Outline = 13, true, true
         drawing.OutlineColor = Color3.new(0, 0, 0)
     elseif kind == "Square" then
@@ -1228,10 +1283,18 @@ local function GetDrawing(object, name, kind)
 end
 
 -- Project actual character bounds, with a conservative fallback near the camera plane.
-local function GetScreenBounds(character, root)
+local function GetScreenBounds(character, root, object)
     local rootPos, onScreen = Camera:WorldToViewportPoint(root.Position)
     if not onScreen or rootPos.Z <= 0.1 then return nil end
-    local ok, cf, size = pcall(function() return character:GetBoundingBox() end)
+    local ok, cf, size
+    local now = os.clock()
+    local cache = object and object.boxCache
+    if cache and now - cache.time < 0.25 then
+        ok, cf, size = cache.ok, cache.cf, cache.size
+    else
+        ok, cf, size = pcall(function() return character:GetBoundingBox() end)
+        if object then object.boxCache = {time = now, ok = ok, cf = cf, size = size} end
+    end
     local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
     if ok and size.X <= 30 and size.Y <= 30 and size.Z <= 30 then
         for _, x in ipairs({-1, 1}) do
@@ -1258,8 +1321,8 @@ local function GetScreenBounds(character, root)
     end
     -- Prevent extreme near-plane projections from filling the entire display.
     local viewport = Camera.ViewportSize
-    minX, maxX = math.clamp(minX, -viewport.X, viewport.X * 2), math.clamp(maxX, -viewport.X, viewport.X * 2)
-    minY, maxY = math.clamp(minY, -viewport.Y, viewport.Y * 2), math.clamp(maxY, -viewport.Y, viewport.Y * 2)
+    minX, maxX = math.clamp(minX, 0, viewport.X), math.clamp(maxX, 0, viewport.X)
+    minY, maxY = math.clamp(minY, 0, viewport.Y), math.clamp(maxY, 0, viewport.Y)
     if maxX - minX < 2 or maxY - minY < 2 then return nil end
     return Vector2.new(minX, minY), Vector2.new(maxX - minX, maxY - minY)
 end
@@ -1271,6 +1334,14 @@ local function DrawLine(object, name, from, to, color, thickness, z)
 end
 
 local function UpdateESP()
+    if not bootComplete then
+        for _, object in pairs(ESPObjects) do
+            for _, drawing in pairs(object.drawings) do drawing.Visible = false end
+            if object.cham then object.cham.Enabled = false end
+            if object.hitbox then object.hitbox.Visible = false end
+        end
+        return
+    end
     if not Camera then
         for _, object in pairs(ESPObjects) do
             for _, drawing in pairs(object.drawings) do drawing.Visible = false end
@@ -1296,9 +1367,12 @@ local function UpdateESP()
             and IsEnemy(player) and (BoxESPEnabled or NameESPEnabled or HealthESPEnabled or showDistance or TracersEnabled or ChamsEnabled or hitboxVisible) then
             local distance = (root.Position - Camera.CFrame.Position).Magnitude
             local origin, size
-            if espMaxDistance == 0 or distance <= espMaxDistance then origin, size = GetScreenBounds(char, root) end
+            if espMaxDistance == 0 or distance <= espMaxDistance then origin, size = GetScreenBounds(char, root, object) end
             if origin then
                 if not object then object = {drawings = {}} ESPObjects[player] = object end
+                local viewportSize = Camera.ViewportSize
+                local espScale = viewportSize.X < 520 and 0.85 or 1
+                local nameSize, distanceSize = math.floor(14 * espScale), math.floor(12 * espScale)
                 local color = espTeamColor and player.TeamColor.Color or ESPColor
                 if espHighlightTarget and currentTarget == player then color = Color3.fromRGB(255, 184, 78) end
                 local left, top, right, bottom = origin.X, origin.Y, origin.X + size.X, origin.Y + size.Y
@@ -1336,21 +1410,32 @@ local function UpdateESP()
                     bar.Position, bar.Size, bar.ZIndex, bar.Visible = Vector2.new(left - 7, bottom - size.Y * hp), Vector2.new(3, size.Y * hp), 3, hp > 0
                     if espHealthText then
                         local label = GetDrawing(object, "healthText", "Text")
-                        label.Center, label.Color = false, bar.Color
-                        label.Position, label.Text, label.ZIndex, label.Visible = Vector2.new(right + 5, top), string.format("%d%%", math.floor(hp * 100 + 0.5)), 3, true
+                        label.Center, label.Color, label.Font = false, bar.Color, Enum.Font.GothamBold
+                        label.Position, label.Text, label.ZIndex, label.Visible = Vector2.new(math.min(right + 5, viewportSize.X - 46), math.max(top, 2)), string.format("%d%%", math.floor(hp * 100 + 0.5)), 3, true
                     end
                 end
                 if NameESPEnabled then
+                    local text = useUsernames and player.Name or (player.DisplayName ~= "" and player.DisplayName or player.Name)
+                    local width = nameSize * #text * 0.62 + 14
+                    pcall(function()
+                        width = TextService:GetTextSize(text, nameSize, Enum.Font.GothamBold, Vector2.new(1024, 48)).X + 14
+                    end)
+                    local half = width / 2
+                    local cx = math.clamp(mid, half + 2, viewportSize.X - half - 2)
+                    local nameY = math.clamp(top - 12, 10, viewportSize.Y - 10)
+                    local chip = GetDrawing(object, "nameBg", "Square")
+                    chip.Filled, chip.Color, chip.Transparency = true, Color3.fromRGB(6, 8, 12), 0.3
+                    chip.Position, chip.Size, chip.ZIndex, chip.Visible = Vector2.new(cx - half, nameY - nameSize / 2 - 3), Vector2.new(width, nameSize + 6), 2, true
                     local name = GetDrawing(object, "name", "Text")
-                    name.Color, name.Size, name.Font = color, 14, Enum.Font.GothamBold
-                    name.Text = useUsernames and player.Name or player.DisplayName
-                    name.Position, name.ZIndex, name.Visible = Vector2.new(mid, top - 18), 3, true
+                    name.Color, name.Size, name.Font = color, nameSize, Enum.Font.GothamBold
+                    name.Text = text
+                    name.Position, name.ZIndex, name.Visible = Vector2.new(cx, nameY), 3, true
                 end
                 if showDistance then
                     local label = GetDrawing(object, "distance", "Text")
-                    label.Color, label.Size = Color3.fromRGB(203, 220, 233), 12
+                    label.Color, label.Size, label.Font = Color3.fromRGB(203, 220, 233), distanceSize, Enum.Font.GothamBold
                     label.Text = string.format("%d STUDS", math.floor(distance + 0.5))
-                    label.Position, label.ZIndex, label.Visible = Vector2.new(mid, bottom + 5), 3, true
+                    label.Position, label.ZIndex, label.Visible = Vector2.new(math.clamp(mid, 40, viewportSize.X - 40), math.min(bottom + 5, viewportSize.Y - 13)), 3, true
                 end
                 if TracersEnabled then
                     local startY = tracerOrigin == "Top" and 0 or (tracerOrigin == "Center" and Camera.ViewportSize.Y / 2 or Camera.ViewportSize.Y)
@@ -1477,10 +1562,11 @@ end
 
 -- ===== AIM TAB =====
 local AimLeft = Tabs.Aim:AddLeftGroupbox("Aimbot")
-local AimRight = Tabs.Aim:AddRightGroupbox("Fine-Tuning")
-local AimCamera = Tabs.Aim:AddRightGroupbox("Camera & Crosshair")
+local AimTrigger = Tabs.Aim:AddRightGroupbox("Triggerbot")
+local AimFine = Tabs.Aim:AddRightGroupbox("Fine-Tuning")
+local AimCamera = Tabs.Aim:AddLeftGroupbox("Camera & Crosshair")
 
-pcall(function() AimRight:SetMaxHeight(440) end)
+pcall(function() AimFine:SetMaxHeight(440) end)
 
 AimLeft:AddToggle("InstantAimlock", {
     Text = "Enable aimbot",
@@ -1490,23 +1576,39 @@ AimLeft:AddToggle("InstantAimlock", {
     end
 })
 
-
-AimLeft:AddSlider("LockDistance", {
-    Text = "Max range (studs, 0 = any)",
-    Default = 0,
-    Min = 0,
-    Max = 5000,
-    Rounding = 0,
-    Callback = function(v) LockDistance = v end
+AimLeft:AddLabel("Aim Key"):AddKeyPicker("AimKeyPicker", {
+    Default = "E",
+    Mode = "Press",
+    Text = "Aim Key",
+    ChangedCallback = function(Key)
+        local newKey = typeof(Key) == "EnumItem" and Key or Enum.KeyCode[Key]
+        if not newKey then return end
+        local name = newKey.Name or tostring(newKey)
+        if name == triggerKeyName then
+            Library:Notify({Title = "Keybind", Description = "Key already used by the triggerbot.", Time = 3})
+            return
+        end
+        AimKey = newKey
+        aimKeyName = name
+        aimHeld = false
+    end
 })
 
-AimLeft:AddSlider("FOVSize", {
-    Text = "Targeting radius (px)",
-    Default = 120,
-    Min = 10,
-    Max = 500,
-    Rounding = 0,
-    Callback = function(v) FOV = v end
+AimLeft:AddToggle("HoldToAim", {
+    Text = "Hold aim key to activate", Default = false,
+    Callback = function(v) HoldToAim = v aimHeld = false end
+})
+
+AimLeft:AddToggle("WallCheck", {
+    Text = "Wall Check",
+    Default = true,
+    Callback = function(v) WallCheckEnabled = v end
+})
+
+AimLeft:AddToggle("TeamCheck", {
+    Text = "Team Check",
+    Default = true,
+    Callback = function(v) TeamCheckEnabled = v end
 })
 
 AimLeft:AddSlider("AimSpeed", {
@@ -1518,6 +1620,24 @@ AimLeft:AddSlider("AimSpeed", {
     Callback = function(v) AimSpeed = v end
 })
 
+AimLeft:AddSlider("FOVSize", {
+    Text = "Targeting radius (px)",
+    Default = 120,
+    Min = 10,
+    Max = 500,
+    Rounding = 0,
+    Callback = function(v) FOV = v end
+})
+
+AimLeft:AddSlider("LockDistance", {
+    Text = "Max range (studs, 0 = any)",
+    Default = 0,
+    Min = 0,
+    Max = 5000,
+    Rounding = 0,
+    Callback = function(v) LockDistance = v end
+})
+
 AimLeft:AddDropdown("TargetPart", {
     Text = "Target Part",
     Values = { "Head", "HumanoidRootPart", "Torso", "Closest" },
@@ -1525,85 +1645,79 @@ AimLeft:AddDropdown("TargetPart", {
     Callback = function(v) TargetPart = v end
 })
 
-AimLeft:AddLabel("Aim Key"):AddKeyPicker("AimKeyPicker", {
-    Default = "E",
-    Mode = "Press",
-    Text = "Aim Key",
-    ChangedCallback = function(Key)
-        AimKey = typeof(Key) == "EnumItem" and Key or Enum.KeyCode[Key] or Enum.KeyCode.E
-        aimHeld = false
-    end
-})
-
-AimLeft:AddDivider()
-
-AimLeft:AddToggle("FOVVisible", {
+AimCamera:AddToggle("FOVVisible", {
     Text = "Show targeting circle",
     Default = true,
     Callback = function(v) FOVVisible = v end
 })
 
-AimLeft:AddToggle("FOVAccents", {Text = "HUD tick marks", Default = true, Callback = function(v) fovAccents = v end})
+AimCamera:AddToggle("FOVAccents", {Text = "HUD tick marks", Default = true, Callback = function(v) fovAccents = v end})
 
-AimLeft:AddToggle("FOVFilled", {
+AimCamera:AddToggle("FOVFilled", {
     Text = "Filled FOV",
     Default = false,
     Callback = function(v) FOVCircleFilled = v end
 })
 
-AimLeft:AddLabel("FOV Circle Color"):AddColorPicker("FOVColorPicker", {
+AimCamera:AddLabel("FOV Circle Color"):AddColorPicker("FOVColorPicker", {
     Default = Color3.fromRGB(62, 220, 255),
     Callback = function(v) AimbotFOVColor = v end
 })
 
-AimRight:AddToggle("HoldToAim", {
-    Text = "Hold aim key to activate", Default = false,
-    Callback = function(v) HoldToAim = v aimHeld = false end
-})
-AimRight:AddSlider("Prediction", {
-    Text = "Prediction (seconds)", Default = 0, Min = 0, Max = 0.5, Rounding = 2,
-    Callback = function(v) Prediction = v end
-})
+AimCamera:AddDivider()
+-- crosshair overlay and camera FOV override are appended below, after RestoreCameraFOV is defined
 
-AimRight:AddToggle("TeamCheck", {
-    Text = "Skip team members",
-    Default = true,
-    Callback = function(v) TeamCheckEnabled = v end
-})
-
-AimRight:AddToggle("WallCheck", {
-    Text = "Require line of sight",
-    Default = true,
-    Callback = function(v) WallCheckEnabled = v end
-})
-
-AimRight:AddToggle("TriggerBot", {
-    Text = "Auto-fire when on target",
+AimTrigger:AddToggle("TriggerBot", {
+    Text = "Enable trigger bot",
     Default = false,
     Callback = function(v) TriggerBotEnabled = v end
 })
-
-AimRight:AddSlider("TriggerDelay", {
-    Text = "Auto-fire delay (seconds)",
+AimTrigger:AddLabel({Text = "Fires whenever your crosshair is on a valid target.", DoesWrap = true})
+AimTrigger:AddDropdown("TriggerInput", {
+    Text = "Trigger input",
+    Values = {"R2 (Controller)", "PC Keybind"},
+    Default = 1,
+    Callback = function(v) triggerFireMode = v == "R2 (Controller)" and "R2" or "Keybind" end
+})
+AimTrigger:AddLabel("Trigger Key"):AddKeyPicker("TriggerKeyPicker", {
+    Default = "F",
+    Mode = "Press",
+    Text = "Trigger Key",
+    ChangedCallback = function(Key)
+        local newKey = typeof(Key) == "EnumItem" and Key or Enum.KeyCode[Key]
+        if not newKey then return end
+        local name = newKey.Name or tostring(newKey)
+        if name == aimKeyName then
+            Library:Notify({Title = "Keybind", Description = "Key already used by the aimbot.", Time = 3})
+            return
+        end
+        TriggerKey = newKey
+        triggerKeyName = name
+    end
+})
+AimTrigger:AddLabel({Text = "PC mode only: click the picker, then press any key.", DoesWrap = true})
+AimTrigger:AddSlider("TriggerDelay", {
+    Text = "Fire rate (seconds)",
     Default = 0.001,
     Min = 0.001,
     Max = 0.5,
     Rounding = 3,
     Callback = function(v) TriggerBotDelay = v end
 })
+AimTrigger:AddToggle("TriggerRequiresAim", { Text = "Only while aiming", Default = false, Callback = function(v) triggerRequiresAim = v end })
 
-
-AimRight:AddDropdown("TargetPriority", { Text = "Target selection", Values = {"Screen", "Nearest", "Lowest health"}, Default = 1, Callback = function(v) priority = v end })
-AimRight:AddToggle("StickyTarget", { Text = "Stick to current target", Default = true, Callback = function(v) stickyTarget = v end })
-AimRight:AddToggle("IgnoreForceFields", { Text = "Skip force field targets", Default = false, Callback = function(v) ignoreForceFields = v end })
-AimRight:AddToggle("IgnoreAirborne", { Text = "Ignore airborne targets", Default = false, Callback = function(v) ignoreAirborne = v end })
-AimRight:AddSlider("MinHealth", { Text = "Minimum target health %", Default = 0, Min = 0, Max = 100, Rounding = 0, Callback = function(v) minHealthPercent = v end })
-AimRight:AddSlider("AimOffsetY", { Text = "Vertical aim offset (studs)", Default = 0, Min = -3, Max = 3, Rounding = 1, Callback = function(v) aimYOffset = v end })
-AimRight:AddSlider("AimDeadzone", { Text = "Aim deadzone (pixels)", Default = 0, Min = 0, Max = 50, Rounding = 0, Callback = function(v) aimDeadzone = v end })
-AimRight:AddToggle("TargetMarker", { Text = "Show target marker", Default = true, Callback = function(v) showTargetMarker = v end })
-AimRight:AddToggle("TargetInfo", { Text = "Show current target name", Default = false, Callback = function(v) showTargetInfo = v end })
-AimRight:AddToggle("TriggerRequiresAim", { Text = "Trigger only while aiming", Default = false, Callback = function(v) triggerRequiresAim = v end })
-AimRight:AddSlider("TriggerRange", { Text = "Trigger range (0 = aim range)", Default = 0, Min = 0, Max = 5000, Rounding = 0, Callback = function(v) triggerRange = v end })
+AimFine:AddToggle("StickyTarget", { Text = "Stick to current target", Default = true, Callback = function(v) stickyTarget = v end })
+AimFine:AddSlider("Prediction", {
+    Text = "Prediction (seconds)", Default = 0, Min = 0, Max = 0.5, Rounding = 2,
+    Callback = function(v) Prediction = v end
+})
+AimFine:AddToggle("IgnoreForceFields", { Text = "Skip force field targets", Default = false, Callback = function(v) ignoreForceFields = v end })
+AimFine:AddToggle("IgnoreAirborne", { Text = "Ignore airborne targets", Default = false, Callback = function(v) ignoreAirborne = v end })
+AimFine:AddSlider("MinHealth", { Text = "Minimum target health %", Default = 0, Min = 0, Max = 100, Rounding = 0, Callback = function(v) minHealthPercent = v end })
+AimFine:AddSlider("AimOffsetY", { Text = "Vertical aim offset (studs)", Default = 0, Min = -3, Max = 3, Rounding = 1, Callback = function(v) aimYOffset = v end })
+AimFine:AddSlider("AimDeadzone", { Text = "Aim deadzone (pixels)", Default = 0, Min = 0, Max = 50, Rounding = 0, Callback = function(v) aimDeadzone = v end })
+AimFine:AddToggle("TargetMarker", { Text = "Show target marker", Default = true, Callback = function(v) showTargetMarker = v end })
+AimFine:AddToggle("TargetInfo", { Text = "Show current target name", Default = false, Callback = function(v) showTargetInfo = v end })
 
 -- ===== ESP TAB =====
 local ESPLeft = Tabs.ESP:AddLeftGroupbox("HUD elements")
@@ -1915,11 +2029,13 @@ if _G.AZPreviewLoading == true then
         if dismissed or processed then return end
         if input.KeyCode == Enum.KeyCode.P then
             dismissed = true
+            bootComplete = true
             boot.Close()
             Window:Toggle(true)
         end
     end)
 else
+    bootComplete = true
     boot.Close()
     Window:Toggle(true)
 end
